@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "domcraft": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/bin/domcraft.cjs",
+        "mcp"
+      ]
+    }
+  }
+}

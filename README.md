@@ -1,2 +1,103 @@
-# DomCraft
-Visual UI craft linter, exact sRGB WCAG contrast auditor, HTML/JSX/Vue/CSS source locator, and 10 commercial design system presets that compile &lt;domcraft_patch> diffs locally at zero LLM cost.
+# Visual UI Editor & Design System · DomCraft
+
+![DomCraft Demo](assets/demo-domcraft-en.gif)
+
+> **Eliminate AI-slop UIs locally with zero LLM cost: 12 deterministic anti-slop & WCAG contrast rules, exact HTML/JSX/Vue/CSS source coordinates (`file:line:col`), 10 commercial design systems, and `<domcraft_patch>` diffs for Cursor, Claude Code, Codex, DeepSeek Harness, VS Code, and Antigravity.**
+
+## Why DomCraft?
+
+AI-generated UIs frequently ship with recognizable clichés: generic purple/indigo gradients, multi-layer neon box-shadows, failing text contrast, arbitrary `13px`/`19px` off-grid spacing, inconsistent border radii, missing `:focus-visible` states, and missing accessibility labels.
+
+DomCraft runs deterministically on Node.js (`>= 24`) with **zero cloud API or LLM cost**, keeping your HTML, JSX/TSX, Vue SFC, and CSS files strictly local.
+
+## Install
+
+### DeepSeek Harness (`dsh`)
+
+```bash
+dsh plugin --profile web add dsh-domcraft
+```
+
+### Claude Code / Codex / Cursor / Antigravity (CLI + MCP)
+
+```bash
+npx -y domcraft-mcp@latest install --hosts claude-code
+npx -y domcraft-mcp@latest install --hosts codex
+npx -y domcraft-mcp@latest install --hosts cursor
+npx -y domcraft-mcp@latest install --hosts antigravity
+```
+
+### VS Code / Cursor / Windsurf / TRAE
+
+Install **Visual UI Editor & Design System · DomCraft** (`inkmap.domcraft-vscode`) from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inkmap.domcraft-vscode) or [Open VSX](https://open-vsx.org/extension/inkmap/domcraft-vscode).
+
+### ChatGPT & OpenAI Codex (Universal Agent Plugin & GitHub Marketplace)
+
+- **ChatGPT Web & Desktop (`chatgpt.com/plugins`)**: Download `domcraft-chatgpt-plugin.zip` from [GitHub Releases](https://github.com/zhiyuanvision-lang/DomCraft/releases/latest) and click **Add → Upload plugin archive**.
+- **Codex CLI & Enterprise GitHub Marketplace**:
+
+```bash
+codex plugin marketplace add zhiyuanvision-lang/DomCraft
+```
+
+## Features
+
+- **12 Anti-AI-Slop Rules & `0–100` UI Craft Score**: Audits `AI_PURPLE_GRADIENT`, `EXCESSIVE_NEON_GLOW`, exact sRGB `WCAG_CONTRAST_LOW` (`>= 4.5:1` normal / `>= 3.0:1` large), `OFF_GRID_SPACING` (4px/8px grid), `RADIUS_CHAOS`, `FONT_SPRAWL`, `MOBILE_OVERFLOW_RISK`, `MISSING_INTERACTIVE_STATE`, `MISSING_A11Y_LABEL`, `Z_INDEX_INFLATION`, `DECORATIVE_EMOJI_HEADER`, and `HARDCODED_DARK_HEX`.
+- **DOM-to-Source Locator**: Maps CSS selectors (`.hero-cta`, `#submit`, `[role=button]`) or visible text queries across HTML, JSX/TSX, Vue SFCs, and CSS directly to `file:line:col` and matching stylesheet declarations.
+- **10 Commercial Design Systems & `DESIGN.md`**: Extract existing repository tokens or apply `linear-dark`, `stripe-clean`, `vercel-geist`, `apple-hig`, `notion-warm`, `github-primer`, `supabase-emerald`, `raycast-obsidian`, `figma-canvas`, or `editorial-serif`.
+- **`<domcraft_patch>` Diff Compiler**: Compiles visual style, contrast, and spacing adjustments into exact `file:line` unified diffs ready for your coding agent.
+- **Dual-Surface DeepSeek Harness Integration (`dsh-domcraft`)**: Provides both the right-sidebar Visual UI Studio (`Try Demo` / workspace audit) and a bundled `domcraft` agent skill that invokes the local CLI deterministically.
+
+## Example
+
+Run a local audit, locate a CTA button, and generate a commercial `DESIGN.md`:
+
+```bash
+npx -y domcraft-mcp@latest audit --repo ./my-app --json
+npx -y domcraft-mcp@latest locate ".hero-cta" --repo ./my-app
+npx -y domcraft-mcp@latest design-md --preset supabase-emerald --repo ./my-app
+```
+
+Sample `<domcraft_patch>` output compiled for your coding agent:
+
+```xml
+<domcraft_patch preset="supabase-emerald">
+--- a/src/styles/hero.css:28
++++ b/src/styles/hero.css:28
+-  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
++  background: var(--dc-accent, #10b981);
+-  padding: 13px 19px;
++  padding: 12px 20px;
+</domcraft_patch>
+```
+
+## Configuration
+
+Add the DomCraft stdio MCP server directly to `mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "domcraft": {
+      "command": "npx",
+      "args": ["-y", "domcraft-mcp@latest", "mcp"]
+    }
+  }
+}
+```
+
+Or launch the standalone Visual UI Studio directly in your browser:
+
+```bash
+npx -y domcraft-mcp@latest serve --open
+```
+
+## Pricing
+
+7-day full-feature free trial, then a one-time Pro purchase (¥49.9 / $24.9, no subscription).
+
+## Links
+
+- Homepage: https://zhiyuanv.com/domcraft.html
+- Issues & Support: https://github.com/zhiyuanvision-lang/DomCraft/issues
+- Privacy Policy: https://zhiyuanv.com/software.html#domcraft-privacy

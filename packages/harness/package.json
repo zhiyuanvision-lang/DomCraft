@@ -1,0 +1,85 @@
+{
+  "name": "dsh-domcraft",
+  "version": "0.1.0",
+  "description": "Visual UI craft linter, exact sRGB WCAG contrast auditor, HTML/JSX/Vue/CSS source locator, and 10 commercial design system presets that compile <domcraft_patch> diffs locally at zero LLM cost.",
+  "homepage": "https://zhiyuanv.com/domcraft.html",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zhiyuanvision-lang/DomCraft.git",
+    "directory": "packages/harness"
+  },
+  "author": "Zhiyuan Vision (北京智元视界科技有限公司)",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "ui",
+    "design",
+    "visual ui editor",
+    "design system",
+    "ui linter",
+    "anti ai slop",
+    "wcag contrast",
+    "accessibility",
+    "a11y",
+    "design tokens",
+    "css variables",
+    "design md",
+    "dom locator",
+    "tailwind",
+    "react",
+    "jsx",
+    "vue",
+    "frontend",
+    "ui craft",
+    "onlook",
+    "stagewise",
+    "superdesign",
+    "cursor",
+    "claude",
+    "claude code",
+    "codex",
+    "vscode",
+    "antigravity",
+    "deepseek",
+    "mcp",
+    "domcraft"
+  ],
+  "type": "module",
+  "engines": {
+    "dsh": ">=0.2.0-0 <1.0.0"
+  },
+  "exports": {
+    ".": "./host.js",
+    "./client": "./client.js",
+    "./package.json": "./package.json",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "host.js",
+    "client.js",
+    "web",
+    "bin",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh.md",
+    "LICENSE.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-sidebar-documentpreview",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  }
+}

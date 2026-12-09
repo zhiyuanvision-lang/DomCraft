@@ -1,0 +1,18 @@
+{
+  "displayName": "Visual UI Editor & Design System · DomCraft",
+  "description": "Visual UI craft linter, exact sRGB WCAG contrast auditor, HTML/JSX/Vue/CSS source locator, and 10 commercial design system presets that compile <domcraft_patch> diffs locally at zero LLM cost.",
+  "domcraft.openStudio.title": "DomCraft: Open Visual UI & Design System Studio",
+  "domcraft.auditWorkspace.title": "DomCraft: Run 12-Rule Anti-AI-Slop & WCAG Audit",
+  "domcraft.rateExtension.title": "DomCraft: Rate 5 Stars ⭐",
+  "walkthrough.title": "Eliminate AI Slop & Ship Pro UI in 30 Seconds",
+  "walkthrough.description": "Audit UI craft, verify WCAG AA contrast, apply 10 commercial design systems, and compile exact <domcraft_patch> diffs locally.",
+  "walkthrough.stepAudit.title": "1. Run the 12-Rule Anti-AI-Slop & WCAG Audit",
+  "walkthrough.stepAudit.description": "Scan HTML, JSX/TSX, Vue, and CSS files for purple gradients, neon glows, low contrast, off-grid spacing, and mobile overflow risks.",
+  "walkthrough.stepAudit.media": "walkthroughs/step-audit.en.md",
+  "walkthrough.stepDesign.title": "2. Pick a Commercial Design System & Generate DESIGN.md",
+  "walkthrough.stepDesign.description": "Switch between 10 curated design systems (Linear Dark, Stripe Clean, Vercel Geist, Apple HIG, Supabase Emerald, and more) and export :root tokens.",
+  "walkthrough.stepDesign.media": "walkthroughs/step-design.en.md",
+  "walkthrough.stepPatch.title": "3. Compile Exact <domcraft_patch> Diffs in the Studio",
+  "walkthrough.stepPatch.description": "Open DomCraft Studio to inspect WCAG swatches, locate DOM coordinates, and copy deterministic source patches.\n[Open DomCraft Studio](command:domcraft.openStudio)",
+  "walkthrough.stepPatch.media": "walkthroughs/step-patch.en.md"
+}

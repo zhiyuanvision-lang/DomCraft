@@ -1,0 +1,18 @@
+{
+  "displayName": "前端可视化精修与设计规范 · DomCraft",
+  "description": "告别紫渐变与低对比度 AI 味界面：纯本地零算力 12 条 UI 审计、WCAG 测算、源码坐标定位与 10 套商业设计系统，直接输出精确到行的 <domcraft_patch> 源码补丁。",
+  "domcraft.openStudio.title": "DomCraft: 打开可视化 UI 精修与设计规范工作台",
+  "domcraft.auditWorkspace.title": "DomCraft: 运行 12 条反 AI 味与 WCAG 对比度审计",
+  "domcraft.rateExtension.title": "DomCraft: 五星好评鼓励 ⭐",
+  "walkthrough.title": "30 秒上手 DomCraft 前端去 AI 味精修与设计规范",
+  "walkthrough.description": "纯本地零 LLM 成本审计 UI 工艺、校验 WCAG 对比度、切换 10 套商业设计系统并编译 <domcraft_patch> 源码补丁。",
+  "walkthrough.stepAudit.title": "1. 一键运行 12 条反 AI 味与 WCAG 审计",
+  "walkthrough.stepAudit.description": "自动扫描 HTML、JSX/TSX、Vue 与 CSS 文件中的 AI 紫渐变、霓虹发光、低对比度、非栅格间距与移动端横向溢出风险。",
+  "walkthrough.stepAudit.media": "walkthroughs/step-audit.zh-cn.md",
+          "walkthrough.stepDesign.title": "2. 套用 10 套商业设计系统并生成 DESIGN.md",
+  "walkthrough.stepDesign.description": "一键切换 Linear Dark、Stripe Clean、Vercel Geist、Apple HIG、Supabase Emerald 等 10 套商业预设并导出 :root 变量。",
+  "walkthrough.stepDesign.media": "walkthroughs/step-design.zh-cn.md",
+  "walkthrough.stepPatch.title": "3. 在工作台编译精确到行的 <domcraft_patch> 补丁",
+  "walkthrough.stepPatch.description": "打开本机可视化精修台查看 WCAG 色板、定位 DOM 源码坐标，并一键复制给 Claude / Cursor / Codex 执行。\n[打开 DomCraft 工作台](command:domcraft.openStudio)",
+  "walkthrough.stepPatch.media": "walkthroughs/step-patch.zh-cn.md"
+}

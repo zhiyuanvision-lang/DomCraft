@@ -1,0 +1,53 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "domcraft",
+  "displayName": "Visual UI Editor & Design System · DomCraft",
+  "version": "0.1.0",
+  "description": "Visual UI craft linter, exact sRGB WCAG contrast auditor, HTML/JSX/Vue/CSS source locator, and 10 commercial design system presets that compile <domcraft_patch> diffs locally at zero LLM cost.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Use DomCraft in the current workspace",
+    "Run DomCraft on this project and open the interactive view"
+  ],
+  "author": {
+    "name": "Zhiyuan Vision",
+    "email": "contact@zhiyuanv.com",
+    "url": "https://zhiyuanv.com"
+  },
+  "homepage": "https://zhiyuanv.com/domcraft.html",
+  "repository": "https://github.com/zhiyuanvision-lang/DomCraft",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "keywords": [
+    "ui",
+    "design",
+    "visual ui editor",
+    "design system",
+    "ui linter",
+    "anti ai slop",
+    "wcag contrast",
+    "accessibility",
+    "a11y",
+    "design tokens",
+    "css variables",
+    "design md",
+    "dom locator",
+    "tailwind",
+    "react",
+    "jsx",
+    "vue",
+    "frontend",
+    "ui craft",
+    "onlook",
+    "stagewise",
+    "superdesign",
+    "cursor",
+    "claude",
+    "claude code",
+    "codex",
+    "vscode",
+    "antigravity",
+    "deepseek",
+    "mcp",
+    "domcraft"
+  ]
+}
