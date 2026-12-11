@@ -1,6 +1,4 @@
-# Visual UI Editor & Design System · DomCraft
-
-[![zhiyuanvision-lang/DomCraft MCP server](https://glama.ai/mcp/servers/zhiyuanvision-lang/DomCraft/badges/score.svg)](https://glama.ai/mcp/servers/zhiyuanvision-lang/DomCraft)
+# AI Slop UI Linter & WCAG Contrast · DomCraft
 
 ![DomCraft Demo](assets/demo-domcraft-en.gif)
 
@@ -31,7 +29,7 @@ npx -y domcraft-mcp@latest install --hosts antigravity
 
 ### VS Code / Cursor / Windsurf / TRAE
 
-Install **Visual UI Editor & Design System · DomCraft** (`inkmap.domcraft-vscode`) from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inkmap.domcraft-vscode) or [Open VSX](https://open-vsx.org/extension/inkmap/domcraft-vscode).
+Install **AI Slop UI Linter & WCAG Contrast · DomCraft** (`inkmap.domcraft-vscode`) from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inkmap.domcraft-vscode) or [Open VSX](https://open-vsx.org/extension/inkmap/domcraft-vscode).
 
 ### ChatGPT & OpenAI Codex (Universal Agent Plugin & GitHub Marketplace)
 

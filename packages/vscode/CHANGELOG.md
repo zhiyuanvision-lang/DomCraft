@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-11)
+
+- New store title "AI Slop UI Linter & WCAG Contrast · DomCraft", with a description and search keywords picked by what people type in each store.
+- Refreshed demo GIFs and social preview.
+- Empty input no longer audits the built-in example, and a design-system patch never lowers text contrast.
+
 ## 0.1.0
 
 - Initial release of Visual UI Editor & Design System · DomCraft (`inkmap.domcraft-vscode`).

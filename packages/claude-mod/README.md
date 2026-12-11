@@ -1,4 +1,4 @@
-# Visual UI Editor & Design System · DomCraft
+# AI Slop UI Linter & WCAG Contrast · DomCraft
 
 Full local plugin package for Claude Code (including bundled `bin/domcraft.cjs` and `.mcp.json`).
 

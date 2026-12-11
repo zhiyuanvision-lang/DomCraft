@@ -1,6 +1,6 @@
 {
-  "displayName": "前端可视化精修与设计规范 · DomCraft",
-  "description": "告别紫渐变与低对比度 AI 味界面：纯本地零算力 12 条 UI 审计、WCAG 测算、源码坐标定位与 10 套商业设计系统，直接输出精确到行的 <domcraft_patch> 源码补丁。",
+  "displayName": "前端去AI味与UI规范检查 · DomCraft",
+  "description": "前端去AI味与UI规范检查：用 12 条规则查出紫色渐变、霓虹阴影等AI味，做WCAG对比度检查，定位到 HTML、JSX、Vue 源码行，套用 10 套设计系统。本机运行，支持 Cursor、Claude Code。",
   "domcraft.openStudio.title": "DomCraft: 打开可视化 UI 精修与设计规范工作台",
   "domcraft.auditWorkspace.title": "DomCraft: 运行 12 条反 AI 味与 WCAG 对比度审计",
   "domcraft.rateExtension.title": "DomCraft: 五星好评鼓励 ⭐",

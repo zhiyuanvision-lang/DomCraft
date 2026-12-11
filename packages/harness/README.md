@@ -1,6 +1,6 @@
-# Visual UI Editor & Design System · DomCraft (`dsh-domcraft`)
+# AI Slop UI Linter & WCAG Contrast · DomCraft (`dsh-domcraft`)
 
-Visual UI craft linter, exact sRGB WCAG contrast auditor, HTML/JSX/Vue/CSS source locator, and 10 commercial design system presets for DeepSeek Harness (`dsh`).
+AI slop UI linter, exact sRGB WCAG contrast checker, HTML/JSX/Vue/CSS source locator, and 10 commercial design system presets for DeepSeek Harness (`dsh`).
 
 - 12 deterministic anti-AI-slop rules with 0–100 UI Craft Score
 - Exact `file:line:col` DOM-to-source mapping and `<domcraft_patch>` diff compiler

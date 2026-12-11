@@ -1,6 +1,6 @@
-# Visual UI Editor & Design System · DomCraft
+# AI Slop UI Linter & WCAG Contrast · DomCraft
 
-![Visual UI Editor & Design System · DomCraft](https://www.zhiyuanv.com/gifs/demo-domcraft-en.gif)
+![AI Slop UI Linter & WCAG Contrast · DomCraft](https://www.zhiyuanv.com/gifs/demo-domcraft-en.gif)
 
 DomCraft turns AI-generated frontend drafts into production-grade interfaces with zero cloud LLM cost:
 

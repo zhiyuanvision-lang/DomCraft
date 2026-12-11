@@ -1,4 +1,4 @@
-# Visual UI Editor & Design System · DomCraft — One-Click MCP Installation Guide (`llms-install.md`)
+# AI Slop UI Linter & WCAG Contrast · DomCraft — One-Click MCP Installation Guide (`llms-install.md`)
 
 DomCraft (`domcraft-mcp`) is a 100% local Node.js (>= 24) MCP server and deterministic UI craft engine for Cursor, Claude Code, Codex, DeepSeek Harness (`dsh`), VS Code, and Google Antigravity. It runs 12 anti-AI-slop & exact sRGB WCAG contrast rules, maps HTML/JSX/Vue/CSS nodes to exact `file:line:col` coordinates, applies 10 commercial design system presets (`linear-dark`, `stripe-clean`, `vercel-geist`, `apple-hig`, `notion-warm`, `github-primer`, `supabase-emerald`, `raycast-obsidian`, `figma-canvas`, `editorial-serif`) to emit `DESIGN.md`, and compiles `<domcraft_patch>` diffs at zero cloud LLM cost.
 

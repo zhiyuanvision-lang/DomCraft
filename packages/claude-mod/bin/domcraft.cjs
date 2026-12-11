@@ -8766,19 +8766,33 @@ function applyPromoEvent(state, id, event, form, now, app) {
 // ../../packages/kit-core/dist/products.generated.js
 var GENERATED_PRODUCTS = [
   { id: "archlens", name: "ArchLens", homeDir: ".archlens" },
-  { id: "bothpage", name: "BothPage", homeDir: ".bothpage" },
+  { id: "bidmatch", name: "BidMatch", homeDir: ".bidmatch" },
+  { id: "bothpage", name: "NoteButler", homeDir: ".bothpage" },
+  { id: "citeproof", name: "CiteProof", homeDir: ".citeproof" },
   { id: "claimdiff", name: "ClaimDiff", homeDir: ".claimdiff" },
+  { id: "cvtailor", name: "CVTailor", homeDir: ".cvtailor" },
   { id: "domcraft", name: "DomCraft", homeDir: ".domcraft" },
+  { id: "exampress", name: "ExamPress", homeDir: ".exampress" },
   { id: "glotgrid", name: "GlotGrid", homeDir: ".glotgrid" },
+  { id: "gradenote", name: "GradeNote", homeDir: ".gradenote" },
   { id: "inkmap", name: "Inkmap", homeDir: ".inkmap" },
+  { id: "invosift", name: "InvoSift", homeDir: ".invosift" },
   { id: "keepfix", name: "KeepFix", homeDir: ".keepfix" },
   { id: "pactpulse", name: "PactPulse", homeDir: ".pactpulse" },
+  { id: "payslice", name: "PaySlice", homeDir: ".payslice" },
+  { id: "plaintone", name: "PlainTone", homeDir: ".plaintone" },
   { id: "planvas", name: "Planvas", homeDir: ".planvas" },
   { id: "proofstage", name: "ProofStage", homeDir: ".proofstage" },
+  { id: "redmast", name: "RedMast", homeDir: ".redmast" },
   { id: "schemadock", name: "SchemaDock", homeDir: ".schemadock" },
+  { id: "scorelens", name: "ScoreLens", homeDir: ".scorelens" },
   { id: "sheetforge", name: "SheetForge", homeDir: ".sheetforge" },
   { id: "shipshield", name: "ShipShield", homeDir: ".shipshield" },
+  { id: "thesisfit", name: "ThesisFit", homeDir: ".thesisfit" },
+  { id: "tokenlid", name: "TokenLid", homeDir: ".tokenlid" },
+  { id: "undovault", name: "UndoVault", homeDir: ".undovault" },
   { id: "warmpass", name: "WarmPass", homeDir: ".warmpass" },
+  { id: "welayout", name: "WeLayout", homeDir: ".welayout" },
   { id: "wiredag", name: "WireDag", homeDir: ".wiredag" }
 ];
 
@@ -10928,10 +10942,10 @@ var import_node_path14 = require("node:path");
 // package.json
 var package_default = {
   name: "domcraft",
-  version: "0.1.0",
+  version: "0.1.1",
   private: true,
   type: "module",
-  description: "Visual UI craft linter, exact sRGB WCAG contrast auditor, HTML/JSX/Vue/CSS source locator, and 10 commercial design system presets that compile <domcraft_patch> diffs locally at zero LLM cost.",
+  description: "AI slop UI linter & WCAG contrast: audit HTML, JSX, Vue and CSS with 12 local rules (purple gradients, neon glow, off-grid spacing), get contrast fixes, locate elements to file:line, apply 10 design system presets. No LLM calls.",
   bin: {
     domcraft: "./dist/bin/domcraft.cjs"
   },
@@ -10940,14 +10954,14 @@ var package_default = {
     typecheck: "tsc --noEmit",
     test: "npm run build && node --test test/*.test.ts",
     "test:platform": "node ../../packages/kit-test/bin/yunfan-test.mjs",
-    check: "node /tmp/yunfan-release-run/prebuild-gate.mjs check",
-    "check:claude": "node /tmp/yunfan-release-run/prebuild-gate.mjs check:claude",
+    check: "npm run typecheck && npm test && yunfan-release manifests --check && yunfan-release parity",
+    "check:claude": "yunfan-release check-claude-plugin",
     "verify:release": "yunfan-release verify",
     "test:kit": "npm run check",
     serve: "node dist/bin/domcraft.cjs serve",
     bump: "yunfan-release bump",
     "record:gifs": "node scripts/record-demo-gifs.mjs",
-    "package:release": "node /tmp/yunfan-release-run/prebuild-gate.mjs package:release",
+    "package:release": "node scripts/package-release.mjs",
     "package:directories": "yunfan-release package-directories",
     "upload:directories": "yunfan-release upload-directories"
   },
@@ -41179,9 +41193,12 @@ function suggestAccessibleForeground(fg, bg, targetRatio) {
       b: fg.b + (target.b - fg.b) * t,
       a: 1
     };
-    if (contrastRatio(candidate, bg) >= targetRatio) return rgbToHex(candidate);
+    const hex3 = rgbToHex(candidate);
+    if (contrastRatio(parseColor(hex3), bg) >= targetRatio) return hex3;
   }
-  return rgbToHex(target);
+  const white = { r: 255, g: 255, b: 255, a: 1 };
+  const black = { r: 0, g: 0, b: 0, a: 1 };
+  return contrastRatio(white, bg) > contrastRatio(black, bg) ? "#ffffff" : "#000000";
 }
 var AI_PURPLE_HEXES = /* @__PURE__ */ new Set([
   "#6366f1",
@@ -41240,6 +41257,12 @@ function extractSpacingOffGridValues(prop, value) {
     }
   }
   return bad;
+}
+function snapToGrid(value) {
+  return value.replace(/(^|\s)(-?)(\d+(?:\.\d+)?)px\b/g, (match, lead, sign, digits) => {
+    const n = Number(digits);
+    return n > 3 && n % 4 !== 0 ? `${lead}${sign}${Math.max(4, Math.round(n / 4) * 4)}px` : match;
+  });
 }
 function extractFirstColorFromBg(bgValue, cssVars) {
   const direct = parseColor(bgValue, cssVars);
@@ -41380,7 +41403,7 @@ function auditWorkspace(input2) {
           messageZh: `${decl.prop} \u4E2D\u7684\u95F4\u8DDD\uFF08${offGrid.join(", ")}\uFF09\u504F\u79BB 4px/8px \u8BBE\u8BA1\u6805\u683C\u97F5\u5F8B\u3002`,
           fix: `Snap ${offGrid.join(", ")} to the nearest 4px/8px grid multiple (e.g. ${Math.round(Number.parseFloat(offGrid[0]) / 4) * 4}px).`,
           fixZh: `\u5BF9\u9F50\u5230\u6700\u8FD1\u7684 4px/8px \u6805\u683C\u500D\u6570\uFF08\u4F8B\u5982 ${Math.round(Number.parseFloat(offGrid[0]) / 4) * 4}px\uFF09\u3002`,
-          patchPreview: `${decl.prop}: ${Math.round(Number.parseFloat(offGrid[0]) / 4) * 4}px;`
+          patchPreview: `${decl.prop}: ${snapToGrid(decl.value)};`
         });
       }
       if (decl.prop === "border-radius") {
@@ -41410,7 +41433,7 @@ function auditWorkspace(input2) {
             messageZh: `\u56FA\u5B9A\u5BBD\u5EA6 ${decl.prop}: ${decl.value} \u8D85\u8FC7 375px \u79FB\u52A8\u7AEF\u89C6\u53E3\u4E14\u7F3A\u5C11 max-width / min() \u7EA6\u675F\u3002`,
             fix: `Use width: min(100%, ${decl.value}); or add max-width: 100%;`,
             fixZh: `\u6539\u7528 width: min(100%, ${decl.value}); \u6216\u8865\u5145 max-width: 100%;`,
-            patchPreview: `width: min(100%, ${decl.value});`
+            patchPreview: `${decl.prop}: min(100%, ${decl.value});`
           });
         }
       }
@@ -42293,237 +42316,256 @@ function buildUnifiedDiff(edits) {
   }
   return chunks.join("\n");
 }
+var joinFiles = (lines, extra) => [...lines].map(([path, content]) => ({ path, content: content.join("\n") + (extra?.file === path ? `
+${extra.text}` : "") }));
+function setDeclValue(line, col, prop, oldValue, value) {
+  const head = line.slice(0, col - 1);
+  const rest = line.slice(col - 1);
+  const match = new RegExp(`^(${escapeRegExp2(prop)}\\s*:\\s*)([^;}]+)`, "i").exec(rest);
+  if (!match || match[2].trim() !== oldValue) return void 0;
+  const important = /\s*!important/i.exec(match[2])?.[0] ?? "";
+  const tail = /\s*$/.exec(match[2])[0];
+  return `${head}${match[1]}${value}${important}${tail}${rest.slice(match[0].length)}`;
+}
+var findingKey = (f) => `${f.ruleId}|${f.file}|${f.line}`;
+var pairKey = (p) => `${p.file}|${p.line}|${p.selectorOrTag}`;
+function provenBetter(before, after, target) {
+  if (after.findings.some((f) => findingKey(f) === findingKey(target) && f.col === target.col)) return "the change would not resolve it";
+  const known = new Set(before.findings.map(findingKey));
+  const added = after.findings.find((f) => !known.has(findingKey(f)));
+  if (added) return `the change would introduce ${added.ruleId}`;
+  const pairs = new Map(after.contrastChecks.map((p) => [pairKey(p), p]));
+  for (const pair of before.contrastChecks) {
+    const next = pairs.get(pairKey(pair));
+    if (!next || next.ratio < pair.ratio) return `the change would lower text contrast on ${pair.selectorOrTag}`;
+  }
+  return void 0;
+}
+function tryFix(finding, audit, lines, extra) {
+  const workspace = parseWorkspace(joinFiles(lines, extra));
+  const rule = workspace.cssRules.find((r) => r.file === finding.file && r.properties.some((p) => p.line === finding.line && p.col === finding.col));
+  const decl = rule?.properties.find((p) => p.line === finding.line && p.col === finding.col);
+  if (!rule || !decl || !finding.patchPreview) return { reason: finding.fix };
+  const vars = {};
+  for (const r of workspace.cssRules) Object.assign(vars, r.customVarsDeclared);
+  const color = rule.properties.find((p) => p.prop === "color");
+  const background = rule.properties.find((p) => p.prop === "background-color") ?? rule.properties.find((p) => p.prop === "background");
+  const solid = background ? parseColor(background.value.replace(/\s*!important/i, ""), vars) : null;
+  const solidBackground = solid !== null && solid.a === 1;
+  const proposed = finding.patchPreview.slice(finding.patchPreview.indexOf(":") + 1).replace(/;\s*$/, "").trim();
+  const changes = [[[decl, proposed]]];
+  let needsPassingText = false;
+  switch (finding.ruleId) {
+    case "WCAG_CONTRAST_LOW":
+      if (!solidBackground) return { reason: `${rule.selector} declares no solid background here, so the real contrast is unknown. ${finding.fix}` };
+      break;
+    case "Z_INDEX_INFLATION": {
+      const others = workspace.cssRules.flatMap((r) => r.properties).filter((p) => p.prop === "z-index" && p !== decl);
+      if (others.some((p) => Number.parseInt(p.value, 10) >= 50) || workspace.elements.some((el) => Number.parseInt(el.inlineStyles["z-index"] ?? "", 10) >= 50)) {
+        return { reason: "other layers sit at 50 or above, so lowering this one could change what covers what" };
+      }
+      break;
+    }
+    case "AI_PURPLE_GRADIENT":
+      if (!vars["--dc-accent"]) return { reason: "no --dc-accent token is defined; choose a preset or declare one" };
+      if (decl.prop === "color" && !solidBackground) return { reason: "the background behind this text is unknown" };
+      if (decl.prop === "background" || decl.prop === "background-color") {
+        if (!color) return { reason: `${rule.selector} sets no text color, so readability on a new background cannot be checked` };
+        needsPassingText = true;
+        if (vars["--dc-accent-text"]) changes.push([[decl, proposed], [color, "var(--dc-accent-text)"]]);
+      } else if (decl.prop !== "color" && decl.prop !== "border-color") {
+        return { reason: finding.fix };
+      }
+      break;
+    case "EXCESSIVE_NEON_GLOW":
+      if (decl.prop !== "box-shadow") return { reason: finding.fix };
+      break;
+    case "OFF_GRID_SPACING":
+    case "MOBILE_OVERFLOW_RISK":
+      break;
+    default:
+      return { reason: finding.fix };
+  }
+  let reason = finding.fix;
+  for (const change of changes) {
+    const next = new Map([...lines].map(([file2, content]) => [file2, [...content]]));
+    const target = next.get(finding.file);
+    const applied = [...change].sort((a, b) => b[0].line - a[0].line || b[0].col - a[0].col).every(([d, value]) => {
+      const replaced = setDeclValue(target[d.line - 1] ?? "", d.col, d.prop, d.value, value);
+      if (replaced !== void 0) target[d.line - 1] = replaced;
+      return replaced !== void 0;
+    });
+    if (!applied) return { reason: `the declaration spans several lines. ${finding.fix}` };
+    const after = auditWorkspace(joinFiles(next, extra));
+    const problem = provenBetter(audit, after, finding);
+    const text3 = after.contrastChecks.find((p) => p.file === finding.file && p.selectorOrTag === rule.selector);
+    if (!problem && (!needsPassingText || text3?.passes)) return { lines: next };
+    reason = problem ?? "the text would still fail WCAG contrast on the new background";
+  }
+  return { reason };
+}
+function applyAutoFixes(lines, extra, allowed) {
+  const rejected = /* @__PURE__ */ new Map();
+  const reasons = /* @__PURE__ */ new Map();
+  const key = (f) => `${findingKey(f)}|${f.col}|${f.snippet}`;
+  let audit = auditWorkspace(joinFiles(lines, extra));
+  const wanted2 = (f) => !allowed || allowed.has(f.ruleId);
+  for (; ; ) {
+    const finding = audit.findings.filter((f) => wanted2(f) && !rejected.has(key(f))).sort((a, b) => b.line - a.line || b.col - a.col)[0];
+    if (!finding) break;
+    const result = tryFix(finding, audit, lines, extra);
+    if ("reason" in result) {
+      rejected.set(key(finding), result.reason);
+      continue;
+    }
+    for (const [file2, content] of result.lines) {
+      content.forEach((line, i) => {
+        if (line === lines.get(file2)[i]) return;
+        const at = `${file2}:${i + 1}`;
+        reasons.set(at, [...reasons.get(at) ?? [], `${finding.ruleId}: ${finding.fix}`]);
+      });
+    }
+    lines = result.lines;
+    audit = auditWorkspace(joinFiles(lines, extra));
+  }
+  const unfixed = audit.findings.filter(wanted2).map((f) => ({ ruleId: f.ruleId, file: f.file, line: f.line, reason: rejected.get(key(f)) ?? f.fix }));
+  return { lines, reasons, unfixed };
+}
+function regressions(before, after) {
+  const out = [];
+  for (const rule of ALL_UNSLOP_RULES) {
+    if (after.ruleBreakdown[rule] > before.ruleBreakdown[rule]) out.push(`The requested change introduces ${rule}.`);
+  }
+  for (const pair of after.contrastChecks) {
+    const old = before.contrastChecks.find((p) => p.file === pair.file && p.selectorOrTag === pair.selectorOrTag);
+    if (old && pair.ratio < old.ratio) out.push(`The requested change lowers text contrast on ${pair.selectorOrTag} from ${old.ratio}:1 to ${pair.ratio}:1.`);
+  }
+  return out;
+}
 function compilePatch(options) {
   const files = options.files;
-  const edits = [];
-  const fileLines = new Map(files.map((f) => [f.path, f.content.split("\n")]));
-  const workspace = parseWorkspace(files);
-  const preset = options.presetId && options.presetId in DESIGN_SYSTEM_PRESETS ? DESIGN_SYSTEM_PRESETS[options.presetId] : void 0;
-  for (const adj of options.adjustments ?? []) {
+  const original = new Map(files.map((f) => [f.path, f.content.split("\n")]));
+  let lines = new Map([...original].map(([file2, content]) => [file2, [...content]]));
+  const base = options.presetId && options.presetId in DESIGN_SYSTEM_PRESETS ? DESIGN_SYSTEM_PRESETS[options.presetId] : void 0;
+  const preset = base && { ...base, tokens: { ...base.tokens, ...options.tokens } };
+  const adjustments = options.adjustments ?? [];
+  const cssFile = files.find((f) => /\.(css|scss)$/i.test(f.path))?.path;
+  const addsRoot = preset !== void 0 && cssFile !== void 0 && !parseWorkspace(files).cssRules.some((r) => r.file === cssFile && r.selector === ":root");
+  const rootBlock = addsRoot ? { file: cssFile, text: renderPresetCssVariables(preset) } : void 0;
+  const reasons = /* @__PURE__ */ new Map();
+  const note = (file2, line, reason) => {
+    const at = `${file2}:${line}`;
+    reasons.set(at, [...reasons.get(at) ?? [], reason]);
+  };
+  const warnings = [];
+  let unfixed = [];
+  if (options.autoFixRules?.length || adjustments.length === 0) {
+    const fixed = applyAutoFixes(lines, rootBlock, options.autoFixRules?.length ? new Set(options.autoFixRules) : null);
+    lines = fixed.lines;
+    unfixed = fixed.unfixed;
+    for (const [at, list2] of fixed.reasons) reasons.set(at, list2);
+  }
+  const beforeAdjust = auditWorkspace(joinFiles(lines, rootBlock));
+  for (const adj of adjustments) {
+    const workspace = parseWorkspace(joinFiles(lines));
     const target = adj.selectorOrFile.trim();
-    const matchedRule = workspace.cssRules.find(
-      (r) => r.file === target || r.selector === target || r.selector.includes(target)
-    );
+    const property = adj.property.toLowerCase();
+    const matchedRule = workspace.cssRules.find((r) => r.selector === target || r.file === target) ?? workspace.cssRules.find((r) => new RegExp(`${escapeRegExp2(target)}(?![\\w-])`).test(r.selector));
     if (matchedRule) {
-      const lines = fileLines.get(matchedRule.file) ?? [];
-      const existingDecl = matchedRule.properties.find((p) => p.prop === adj.property.toLowerCase() || p.prop === adj.property);
-      if (existingDecl) {
-        const lineIdx = existingDecl.line - 1;
-        const before = lines[lineIdx] ?? `${existingDecl.prop}: ${existingDecl.value};`;
-        const propRe = new RegExp(`(${escapeRegExp2(existingDecl.prop)}\\s*:\\s*)([^;}\\n]+)`, "i");
-        const after = propRe.test(before) ? before.replace(propRe, `$1${adj.value}`) : `  ${existingDecl.prop}: ${adj.value};`;
-        if (before !== after) {
-          edits.push({
-            file: matchedRule.file,
-            line: existingDecl.line,
-            before,
-            after,
-            reason: adj.reason || `Update ${adj.property} on ${matchedRule.selector}`
-          });
+      const content2 = lines.get(matchedRule.file);
+      const decl = matchedRule.properties.find((p) => p.prop.toLowerCase() === property);
+      const reason = adj.reason || `${decl ? "Update" : "Add"} ${adj.property} on ${matchedRule.selector}`;
+      if (decl) {
+        const replaced = setDeclValue(content2[decl.line - 1] ?? "", decl.col, decl.prop, decl.value, adj.value);
+        if (replaced === void 0) warnings.push(`Skipped ${adj.property} on ${matchedRule.selector}: the declaration spans several lines.`);
+        else if (replaced !== content2[decl.line - 1]) {
+          content2[decl.line - 1] = replaced;
+          note(matchedRule.file, decl.line, reason);
         }
-      } else {
-        const insertLine = matchedRule.properties[matchedRule.properties.length - 1]?.line ?? matchedRule.line;
-        const before = lines[insertLine - 1] ?? "";
-        const indent = /^(\s*)/.exec(before)?.[1] ?? "  ";
-        edits.push({
-          file: matchedRule.file,
-          line: insertLine,
-          before,
-          after: `${before}
-${indent}${adj.property}: ${adj.value};`,
-          reason: adj.reason || `Add ${adj.property} to ${matchedRule.selector}`
-        });
+        continue;
       }
+      const last = matchedRule.properties.at(-1);
+      const index = (last?.line ?? matchedRule.line) - 1;
+      const line = content2[index] ?? "";
+      const close = line.indexOf("}", (last?.col ?? 1) - 1);
+      const added = `${adj.property}: ${adj.value};`;
+      content2[index] = close >= 0 ? `${line.slice(0, close).replace(/;?\s*$/, ";")} ${added} ${line.slice(close)}` : `${line}
+${/^(\s*)/.exec(line)?.[1] || "  "}${added}`;
+      note(matchedRule.file, index + 1, reason);
       continue;
     }
     const matchedEl = workspace.elements.find(
       (el) => el.file === target || target.startsWith("#") && el.elementId === target.slice(1) || target.startsWith(".") && el.classTokens.includes(target.slice(1)) || el.tag === target
     );
-    if (matchedEl) {
-      const lines = fileLines.get(matchedEl.file) ?? [];
-      const lineNum = adj.line ?? matchedEl.line;
-      const before = lines[lineNum - 1] ?? "";
-      const styleAttrRe = /\bstyle\s*=\s*"([^"]*)"/;
-      let after = before;
-      if (styleAttrRe.test(before)) {
-        after = before.replace(styleAttrRe, (_m, existing) => {
-          const propRe = new RegExp(`(^|;\\s*)${escapeRegExp2(adj.property)}\\s*:[^;]*`, "i");
-          if (propRe.test(existing)) {
-            return `style="${existing.replace(propRe, `$1${adj.property}: ${adj.value}`)}"`;
-          }
-          const sep3 = existing.trim().endsWith(";") || !existing.trim() ? "" : "; ";
-          return `style="${existing}${sep3}${adj.property}: ${adj.value};"`;
-        });
-      } else {
-        after = before.replace(
-          new RegExp(`<${escapeRegExp2(matchedEl.tag)}\\b`),
-          `<${matchedEl.tag} style="${adj.property}: ${adj.value};"`
-        );
-      }
-      if (before !== after) {
-        edits.push({
-          file: matchedEl.file,
-          line: lineNum,
-          before,
-          after,
-          reason: adj.reason || `Set ${adj.property}: ${adj.value} on <${matchedEl.tag}>`
-        });
-      }
+    if (!matchedEl) {
+      warnings.push(`Skipped ${adj.property} on ${target}: selector not found in the provided source.`);
+      continue;
     }
-  }
-  const wantAutoFix = options.autoFixRules && options.autoFixRules.length > 0 || (options.adjustments?.length ?? 0) === 0 && preset !== void 0;
-  if (wantAutoFix) {
-    const audit = auditWorkspace(workspace);
-    const allowedRules = options.autoFixRules?.length ? new Set(options.autoFixRules) : null;
-    for (const f of audit.findings) {
-      if (allowedRules && !allowedRules.has(f.ruleId)) continue;
-      if (!f.patchPreview) continue;
-      const lines = fileLines.get(f.file) ?? [];
-      const before = lines[f.line - 1];
-      if (before === void 0) continue;
-      let after = before;
-      if (f.ruleId === "AI_PURPLE_GRADIENT" || f.ruleId === "EXCESSIVE_NEON_GLOW" || f.ruleId === "OFF_GRID_SPACING" || f.ruleId === "MOBILE_OVERFLOW_RISK" || f.ruleId === "Z_INDEX_INFLATION" || f.ruleId === "HARDCODED_DARK_HEX" || f.ruleId === "WCAG_CONTRAST_LOW") {
-        const colon = f.patchPreview.indexOf(":");
-        if (colon > 0) {
-          const prop = f.patchPreview.slice(0, colon).trim();
-          const val = f.patchPreview.slice(colon + 1).replace(/;\s*$/, "").trim();
-          const propRe = new RegExp(`(${escapeRegExp2(prop)}\\s*:\\s*)([^;}\\n]+)`, "i");
-          if (propRe.test(before)) {
-            after = before.replace(propRe, `$1${val}`);
-          }
+    const content = lines.get(matchedEl.file);
+    const lineNum = adj.line ?? matchedEl.line;
+    const before = content[lineNum - 1] ?? "";
+    const styleAttrRe = /\bstyle\s*=\s*"([^"]*)"/;
+    let after = before;
+    if (styleAttrRe.test(before)) {
+      after = before.replace(styleAttrRe, (_m, existing) => {
+        const propRe = new RegExp(`(^|;\\s*)${escapeRegExp2(adj.property)}\\s*:[^;]*`, "i");
+        if (propRe.test(existing)) {
+          return `style="${existing.replace(propRe, `$1${adj.property}: ${adj.value}`)}"`;
         }
-      } else if (f.ruleId === "MISSING_A11Y_LABEL" && f.patchPreview.startsWith("alt=")) {
-        if (/<img\b/i.test(before) && !/\balt\s*=/i.test(before)) {
-          after = before.replace(/<img\b/i, `<img ${f.patchPreview}`);
-        }
-      }
-      if (before !== after && !edits.some((e) => e.file === f.file && e.line === f.line)) {
-        edits.push({
-          file: f.file,
-          line: f.line,
-          before,
-          after,
-          reason: `${f.ruleId}: ${f.fix}`,
-          ruleId: f.ruleId
-        });
-      }
-    }
-  }
-  if (preset) {
-    const cssFile = files.find((f) => /\.(css|scss)$/i.test(f.path))?.path ?? files[0]?.path ?? "styles.css";
-    const lines = fileLines.get(cssFile) ?? [];
-    const rootBlock = renderPresetCssVariables(preset);
-    const hasRoot = workspace.cssRules.some((r) => r.file === cssFile && r.selector === ":root");
-    if (!hasRoot && /\.(css|scss)$/i.test(cssFile)) {
-      const before = lines[0] ?? "";
-      edits.unshift({
-        file: cssFile,
-        line: 1,
-        before,
-        after: `${rootBlock}
-
-${before}`,
-        reason: `Apply ${preset.name} (${preset.id}) CSS design tokens`
+        const sep3 = existing.trim().endsWith(";") || !existing.trim() ? "" : "; ";
+        return `style="${existing}${sep3}${adj.property}: ${adj.value};"`;
       });
+    } else {
+      after = before.replace(
+        new RegExp(`<${escapeRegExp2(matchedEl.tag)}\\b`),
+        `<${matchedEl.tag} style="${adj.property}: ${adj.value};"`
+      );
     }
+    if (before !== after) {
+      content[lineNum - 1] = after;
+      note(matchedEl.file, lineNum, adj.reason || `Set ${adj.property}: ${adj.value} on <${matchedEl.tag}>`);
+    }
+  }
+  if (adjustments.length) warnings.push(...regressions(beforeAdjust, auditWorkspace(joinFiles(lines, rootBlock))));
+  const usesTokens = [...lines.values()].some((content) => content.some((line) => line.includes("var(--dc-")));
+  if (rootBlock && (!options.onlyUsedTokens || usesTokens)) {
+    const content = lines.get(rootBlock.file);
+    content[0] = `${rootBlock.text}
+
+${content[0] ?? ""}`;
+    const at = `${rootBlock.file}:1`;
+    reasons.set(at, [`Apply ${preset.name} (${preset.id}) CSS design tokens`, ...reasons.get(at) ?? []]);
+  }
+  const edits = [];
+  for (const [file2, content] of lines) {
+    content.forEach((after, i) => {
+      const before = original.get(file2)[i];
+      if (before === after) return;
+      const why = reasons.get(`${file2}:${i + 1}`) ?? [];
+      const ruleId = ALL_UNSLOP_RULES.find((rule) => why.some((w) => w.startsWith(`${rule}:`)));
+      edits.push({ file: file2, line: i + 1, before, after, reason: why.join("; "), ...ruleId && { ruleId } });
+    });
   }
   const unifiedDiff = edits.length > 0 ? buildUnifiedDiff(edits) : "# No matching source lines changed.";
   const presetLine = preset ? `preset: ${preset.id} (${preset.name})` : "preset: repository-tokens";
   const patchBlock = [
-    `<domcraft_patch ${presetLine} edits="${edits.length}">`,
+    `<domcraft_patch ${presetLine} edits="${edits.length}" unfixed="${unfixed.length}">`,
     unifiedDiff,
+    ...unfixed.length ? [`# Not fixed automatically (${unfixed.length}):`, ...unfixed.map((u) => `# - ${u.ruleId} ${u.file}:${u.line}: ${u.reason}`)] : [],
+    ...warnings.map((w) => `# Warning: ${w}`),
     `</domcraft_patch>`
   ].join("\n");
-  const summary = `Compiled ${edits.length} deterministic UI patch edit${edits.length === 1 ? "" : "s"}${preset ? ` with ${preset.name}` : ""}.`;
+  const summary = `Compiled ${edits.length} deterministic UI patch edit${edits.length === 1 ? "" : "s"}${preset ? ` with ${preset.name}` : ""}.` + (unfixed.length ? ` ${unfixed.length} finding(s) need a manual fix.` : "") + (warnings.length ? ` ${warnings.length} warning(s).` : "");
   return {
     patchBlock,
     unifiedDiff,
     edits,
     ...preset ? { appliedPreset: preset.id } : {},
+    unfixed,
+    warnings,
     summary
   };
 }
-
-// src/core/index.ts
-var DEMO_BUNDLE = {
-  title: "SaaS Landing Hero & Pricing Card (AI-Slop Rescue Demo)",
-  titleZh: "SaaS \u843D\u5730\u9875\u9996\u5C4F\u4E0E\u5B9A\u4EF7\u5361\u7247\uFF08\u53BB AI \u5473\u7CBE\u4FEE\u793A\u4F8B\uFF09",
-  defaultQuery: ".hero-cta",
-  defaultPreset: "supabase-emerald",
-  files: [
-    {
-      path: "src/components/HeroSection.tsx",
-      content: `export function HeroSection() {
-  return (
-    <section className="hero-shell">
-      <div className="hero-card">
-        <h1 className="hero-title">\u{1F680} \u2728 Ship AI Apps 10x Faster</h1>
-        <p className="hero-subtitle">
-          Automate your entire workflow with next-gen intelligence.
-        </p>
-        <div className="hero-actions">
-          <button id="hero-cta" className="hero-cta">
-            Start Free Trial
-          </button>
-          <button className="icon-btn">
-            <svg viewBox="0 0 16 16" width="16" height="16" />
-          </button>
-        </div>
-        <img src="/preview.png" className="hero-shot" />
-      </div>
-    </section>
-  );
-}`
-    },
-    {
-      path: "src/styles/hero.css",
-      content: `.hero-shell {
-  background-color: #0f172a;
-  padding: 23px 19px;
-  font-family: "Inter", sans-serif;
-}
-
-.hero-card {
-  width: 520px;
-  background-color: #1e293b;
-  border-radius: 17px;
-  padding: 21px;
-  box-shadow: 0 0 32px rgba(168, 85, 247, 0.55), 0 0 64px rgba(99, 102, 241, 0.35);
-  z-index: 9999;
-}
-
-.hero-title {
-  color: #f8fafc;
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 32px;
-  border-radius: 3px;
-}
-
-.hero-subtitle {
-  color: #475569;
-  background-color: #1e293b;
-  font-family: "Poppins", sans-serif;
-  font-size: 15px;
-  border-radius: 5px;
-}
-
-.hero-cta {
-  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
-  color: #c7d2fe;
-  padding: 13px 19px;
-  border-radius: 11px;
-  font-family: "DM Sans", sans-serif;
-  font-size: 14px;
-}
-
-.icon-btn {
-  background-color: #111827;
-  color: #94a3b8;
-  border-radius: 7px;
-}`
-    }
-  ]
-};
 
 // src/core/workspace.ts
 var import_node_fs13 = require("node:fs");
@@ -42586,13 +42628,24 @@ var TrialExpired = class extends Error {
   }
 };
 var TRIAL_ENDED_MCP = "The DomCraft trial has ended. Tell the user that, and stop. Do not work around it.";
-function resolveFiles(input2) {
-  if (Array.isArray(input2.files) && input2.files.length > 0) return input2.files;
-  if (input2.repoPath && input2.repoPath.trim()) {
-    const collected = collectWorkspaceFiles(input2.repoPath.trim());
-    if (collected.length > 0) return collected;
+var NoSource = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "NoSource";
   }
-  return DEMO_BUNDLE.files;
+};
+function repoFiles(repoPath) {
+  if (!(0, import_node_fs14.existsSync)(repoPath)) throw new NoSource(`Path does not exist: ${repoPath}`);
+  return collectWorkspaceFiles(repoPath);
+}
+function resolveFiles(input2) {
+  const files = input2.files?.filter((f) => f.content.trim()) ?? [];
+  if (files.length > 0) return files;
+  const repoPath = input2.repoPath?.trim();
+  if (!repoPath) throw new NoSource("No source to inspect. Pass files with content, or repoPath.");
+  const collected = repoFiles(repoPath);
+  if (collected.length === 0) throw new NoSource(`No UI source files (HTML, JSX/TSX, Vue, Svelte, CSS/SCSS) found in ${repoPath}. Pass files or another repoPath.`);
+  return collected;
 }
 function createDomCraft(account, host) {
   const ensure = async () => {
@@ -42624,7 +42677,7 @@ function createDomCraft(account, host) {
     },
     async generateDesignMd(input2 = {}) {
       await ensure();
-      const files = input2.files?.length || input2.repoPath ? resolveFiles(input2) : [];
+      const files = input2.files?.length ? input2.files : input2.repoPath?.trim() ? repoFiles(input2.repoPath.trim()) : [];
       const result = generateDesignMd({
         files,
         presetId: input2.presetId,
@@ -42640,7 +42693,9 @@ function createDomCraft(account, host) {
         files,
         adjustments: input2.adjustments,
         presetId: input2.presetId,
-        autoFixRules: input2.autoFixRules
+        autoFixRules: input2.autoFixRules,
+        tokens: input2.tokens,
+        onlyUsedTokens: input2.onlyUsedTokens
       });
       track2("ui_patch_compiled", 1);
       return result;
@@ -42666,6 +42721,9 @@ function refused() {
     isError: true,
     content: [{ type: "text", text: TRIAL_ENDED_MCP }]
   };
+}
+function failed(text3) {
+  return { isError: true, content: [{ type: "text", text: text3 }] };
 }
 function createMcpServer(options = {}) {
   const product = options.product ?? PRODUCT;
@@ -42695,6 +42753,7 @@ function createMcpServer(options = {}) {
         };
       } catch (error62) {
         if (error62 instanceof TrialExpired) return refused();
+        if (error62 instanceof NoSource) return failed(error62.message);
         throw error62;
       }
     }
@@ -42720,6 +42779,7 @@ function createMcpServer(options = {}) {
         };
       } catch (error62) {
         if (error62 instanceof TrialExpired) return refused();
+        if (error62 instanceof NoSource) return failed(error62.message);
         throw error62;
       }
     }
@@ -42745,6 +42805,7 @@ function createMcpServer(options = {}) {
         };
       } catch (error62) {
         if (error62 instanceof TrialExpired) return refused();
+        if (error62 instanceof NoSource) return failed(error62.message);
         throw error62;
       }
     }
@@ -42771,6 +42832,7 @@ function createMcpServer(options = {}) {
         };
       } catch (error62) {
         if (error62 instanceof TrialExpired) return refused();
+        if (error62 instanceof NoSource) return failed(error62.message);
         throw error62;
       }
     }
@@ -42919,7 +42981,9 @@ async function startServer(options) {
               const presetId = typeof body.presetId === "string" ? body.presetId : void 0;
               const adjustments = Array.isArray(body.adjustments) ? body.adjustments : void 0;
               const autoFixRules = Array.isArray(body.autoFixRules) ? body.autoFixRules : void 0;
-              const result = await domcraft.compilePatch({ files, repoPath, adjustments, presetId, autoFixRules });
+              const tokens = body.tokens && typeof body.tokens === "object" ? body.tokens : void 0;
+              const onlyUsedTokens = body.onlyUsedTokens === true;
+              const result = await domcraft.compilePatch({ files, repoPath, adjustments, presetId, autoFixRules, tokens, onlyUsedTokens });
               if (account) completed.add();
               return sendJson(res, 200, result);
             }
@@ -42927,6 +42991,7 @@ async function startServer(options) {
             if (error62 instanceof TrialExpired) {
               return sendJson(res, 402, { error: "trialExpired" });
             }
+            if (error62 instanceof NoSource) return sendJson(res, 400, { error: error62.message });
             throw error62;
           }
         }
@@ -42963,7 +43028,7 @@ async function startServer(options) {
 }
 
 // src/cli.ts
-var HELP = `${PRODUCT.name} ${PRODUCT.version} \u2014 Visual UI Editor & Design System
+var HELP = `${PRODUCT.name} ${PRODUCT.version} \u2014 AI Slop UI Linter & WCAG Contrast
 Usage: ${PRODUCT.slug} <mcp|serve|audit|locate|design-md|install|uninstall|version>
   mcp                           run as an MCP server on stdio
   serve [--port N] [--open]     start the local Visual UI Studio on 127.0.0.1

@@ -1,6 +1,6 @@
-# Visual UI Editor & Design System · DomCraft
+# AI Slop UI Linter & WCAG Contrast · DomCraft
 
-Visual UI craft linter, exact sRGB WCAG 2.1 contrast auditor, HTML/JSX/Vue/CSS source locator, and 10 commercial design system presets (`linear-dark`, `stripe-clean`, `vercel-geist`, `apple-hig`, `notion-warm`, `github-primer`, `supabase-emerald`, `raycast-obsidian`, `figma-canvas`, `editorial-serif`) that compile `<domcraft_patch>` diffs locally at zero cloud LLM cost.
+AI slop UI linter, exact sRGB WCAG 2.1 contrast checker, HTML/JSX/Vue/CSS source locator, and 10 commercial design system presets (`linear-dark`, `stripe-clean`, `vercel-geist`, `apple-hig`, `notion-warm`, `github-primer`, `supabase-emerald`, `raycast-obsidian`, `figma-canvas`, `editorial-serif`) that compile `<domcraft_patch>` diffs locally at zero cloud LLM cost.
 
 ## Documentation & Studio Integrations
 
