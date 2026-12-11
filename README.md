@@ -1,5 +1,7 @@
 # Visual UI Editor & Design System · DomCraft
 
+[![zhiyuanvision-lang/DomCraft MCP server](https://glama.ai/mcp/servers/zhiyuanvision-lang/DomCraft/badges/score.svg)](https://glama.ai/mcp/servers/zhiyuanvision-lang/DomCraft)
+
 ![DomCraft Demo](assets/demo-domcraft-en.gif)
 
 > **Eliminate AI-slop UIs locally with zero LLM cost: 12 deterministic anti-slop & WCAG contrast rules, exact HTML/JSX/Vue/CSS source coordinates (`file:line:col`), 10 commercial design systems, and `<domcraft_patch>` diffs for Cursor, Claude Code, Codex, DeepSeek Harness, VS Code, and Antigravity.**
