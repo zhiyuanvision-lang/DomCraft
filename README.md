@@ -96,6 +96,10 @@ npx -y domcraft-mcp@latest serve --open
 
 7-day full-feature free trial, then a one-time Pro purchase (¥49.9 / $24.9, no subscription).
 
+- **Which price you see**: the edition follows your computer's language and time zone. A Chinese system shows the Chinese Studio, ¥49.9 and WeChat Pay; any other system shows the English Studio, $24.9 and card payment. Set `DOMCRAFT_LOCALE=zh` or `DOMCRAFT_LOCALE=en` to choose.
+- **When the trial starts and where it is kept**: the first `audit`, `locate` or `design-md` (CLI or MCP), or opening the Studio, starts the 7-day trial and writes its start time to `~/.domcraft/trial-start`; the CLI says so once on stderr. Set `DOMCRAFT_HOME` to keep it in another folder. `version`, `--help`, `install` and `uninstall` never start the trial.
+- **File size**: each source file is audited up to 512 KB. Larger files are skipped and named in the result ("Not audited: …"), never treated as clean.
+
 ## Links
 
 - Homepage: https://zhiyuanv.com/domcraft.html

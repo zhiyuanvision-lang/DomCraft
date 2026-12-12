@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (2026-12-12)
+
+- The first paid command says the trial has started. Color fixes stay in the patch, both reserve buttons are found, and stylesheets over 512 KB name that limit.
+
 ## 0.1.1 (2026-12-11)
 
 - New store title "AI Slop UI Linter & WCAG Contrast · DomCraft", with a description and search keywords picked by what people type in each store.

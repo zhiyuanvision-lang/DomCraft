@@ -8778,6 +8778,7 @@ var GENERATED_PRODUCTS = [
   { id: "inkmap", name: "Inkmap", homeDir: ".inkmap" },
   { id: "invosift", name: "InvoSift", homeDir: ".invosift" },
   { id: "keepfix", name: "KeepFix", homeDir: ".keepfix" },
+  { id: "noterecall", name: "NoteRecall", homeDir: ".noterecall" },
   { id: "pactpulse", name: "PactPulse", homeDir: ".pactpulse" },
   { id: "payslice", name: "PaySlice", homeDir: ".payslice" },
   { id: "plaintone", name: "PlainTone", homeDir: ".plaintone" },
@@ -8800,6 +8801,24 @@ var GENERATED_PRODUCTS = [
 var YUNFAN_PRODUCTS = GENERATED_PRODUCTS;
 function installedDirs(products = YUNFAN_PRODUCTS) {
   return Object.fromEntries(products.map((product) => [product.id, product.homeDir]));
+}
+
+// ../../packages/kit-core/dist/feedback.js
+var VSCODE_EXTENSIONS = {
+  bothpage: ["bothpage", "bothpage-vscode"],
+  claimdiff: ["claimdiff", "claimdiff-vscode"],
+  planvas: ["planvas", "planvas"],
+  wiredag: ["wiredag", "wiredag-vscode"]
+};
+var OPEN_VSX_HOSTS = /* @__PURE__ */ new Set(["cursor", "windsurf", "trae", "qoder", "antigravity"]);
+function productStoreReviewUrl(productIdOrSlug, host) {
+  const slug = productIdOrSlug.trim().toLowerCase().replace(/-pro$/, "") || "inkmap";
+  const [publisher, extName] = VSCODE_EXTENSIONS[slug] ?? ["inkmap", `${slug}-vscode`];
+  const h = (host ?? "").trim().toLowerCase();
+  if (OPEN_VSX_HOSTS.has(h)) {
+    return `https://open-vsx.org/extension/${encodeURIComponent(publisher)}/${encodeURIComponent(extName)}/reviews`;
+  }
+  return `https://marketplace.visualstudio.com/items?itemName=${encodeURIComponent(`${publisher}.${extName}`)}&ssr=false#review-details`;
 }
 
 // ../../packages/kit-core/dist/index.js
@@ -9361,18 +9380,24 @@ var import_node_os2 = require("node:os");
 var import_node_path11 = require("node:path");
 var home = (kit) => process.env[env(kit, "HOME")] || (0, import_node_path11.join)((0, import_node_os2.homedir)(), kit.config.homeDir);
 async function atomicCreateIfMissing(path, initialContent) {
+  return (await createIfMissing(path, initialContent)).value;
+}
+async function createIfMissing(path, initialContent) {
   try {
-    return await (0, import_promises.readFile)(path, "utf8");
+    return { value: await (0, import_promises.readFile)(path, "utf8"), created: false };
   } catch (error62) {
     if (error62.code !== "ENOENT")
       throw error62;
     await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path), { recursive: true, mode: 448 });
     const temporary = path + "." + (0, import_node_crypto.randomUUID)();
+    let created = true;
     try {
       await (0, import_promises.writeFile)(temporary, initialContent, { mode: 384, flag: "wx" });
       await (0, import_promises.link)(temporary, path).catch(async (err) => {
-        if (err.code === "EEXIST")
+        if (err.code === "EEXIST") {
+          created = false;
           return;
+        }
         if (err.code === "EPERM" || err.code === "ENOSYS" || err.code === "EXDEV") {
           await (0, import_promises.rename)(temporary, path);
           return;
@@ -9383,10 +9408,27 @@ async function atomicCreateIfMissing(path, initialContent) {
       await (0, import_promises.rm)(temporary, { force: true }).catch(() => {
       });
     }
-    return await (0, import_promises.readFile)(path, "utf8");
+    return { value: await (0, import_promises.readFile)(path, "utf8"), created };
   }
 }
 var reviewUsagePath = (kit) => (0, import_node_path11.join)(home(kit), "review-prompt");
+var feedbackMarkerPath = (kit) => (0, import_node_path11.join)(home(kit), "has-feedback");
+async function hasFeedbackMarker(kit) {
+  try {
+    await (0, import_promises.stat)(feedbackMarkerPath(kit));
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function markFeedbackSubmitted(kit) {
+  try {
+    const path = feedbackMarkerPath(kit);
+    await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path), { recursive: true, mode: 448 });
+    await (0, import_promises.writeFile)(path, "1", { mode: 384 });
+  } catch {
+  }
+}
 async function readReviewUsage(kit) {
   const count = (value) => typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : 0;
   try {
@@ -9428,23 +9470,46 @@ function fileSessionStorage(kit, path = (0, import_node_path11.join)(home(kit), 
     }
   };
 }
-async function localTrialDeadline(kit) {
-  const path = (0, import_node_path11.join)(home(kit), "trial-start");
-  const value = await atomicCreateIfMissing(path, String(Date.now()));
+var UNWRITABLE = /* @__PURE__ */ new Set(["EACCES", "EPERM", "EROFS", "ENOTDIR", "ENOENT"]);
+function trialStartPlaces(kit) {
+  let account = "user";
+  try {
+    account = (0, import_node_os2.userInfo)().username.replace(/[^\w.-]/g, "_") || account;
+  } catch {
+  }
+  return [(0, import_node_path11.join)(home(kit), "trial-start"), (0, import_node_path11.join)((0, import_node_os2.tmpdir)(), `${kit.config.homeDir.replace(/^\./, "")}-${account}`, "trial-start")];
+}
+async function localTrial(kit) {
+  let path = "";
+  let value;
+  let startedNow = false;
+  for (const place of trialStartPlaces(kit)) {
+    try {
+      ({ value, created: startedNow } = await createIfMissing(place, String(Date.now())));
+      path = place;
+      break;
+    } catch (error62) {
+      if (!UNWRITABLE.has(error62.code ?? ""))
+        throw error62;
+    }
+  }
+  if (value === void 0)
+    return { deadline: Date.now() + trialMs(kit.config), startedNow: false };
   let started = Number(value);
   if (!Number.isSafeInteger(started) || started <= 0 || started > Date.now()) {
     started = Date.now();
-    await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path), { recursive: true, mode: 448 });
     const temporary = path + "." + (0, import_node_crypto.randomUUID)();
     try {
+      await (0, import_promises.mkdir)((0, import_node_path11.dirname)(path), { recursive: true, mode: 448 });
       await (0, import_promises.writeFile)(temporary, String(started), { mode: 384, flag: "wx" });
       await (0, import_promises.rename)(temporary, path);
+    } catch {
     } finally {
       await (0, import_promises.rm)(temporary, { force: true }).catch(() => {
       });
     }
   }
-  return started + trialMs(kit.config);
+  return { deadline: started + trialMs(kit.config), startedNow };
 }
 
 // ../../packages/kit-node/dist/license/waiting.js
@@ -9645,10 +9710,13 @@ async function startTrial(ctx) {
     ctx.current = { ...ctx.current, pro: true };
   if (ctx.noTrial)
     return;
-  const trialUntil = await localTrialDeadline(ctx.kit).catch(() => void 0);
-  if (ctx.disposed || trialUntil === void 0)
+  const trial = await localTrial(ctx.kit).catch(() => void 0);
+  if (ctx.disposed || trial === void 0)
     return;
+  const trialUntil = trial.deadline;
   ctx.current = { ...ctx.current, trialUntil };
+  if (trial.startedNow)
+    ctx.trialStartedNow = true;
   scheduleTrialExpiry(ctx, trialUntil);
 }
 async function mustPayFirst(ctx) {
@@ -10141,193 +10209,12 @@ async function orderPro(ctx, localeHint) {
 }
 
 // ../../packages/kit-node/dist/license/telemetry.js
-var import_node_os3 = require("node:os");
-var PASSIVE_TELEMETRY_EVENTS = /* @__PURE__ */ new Set([
-  "plugin_activate",
-  "plugin_install",
-  "onboarding_view",
-  "expired_nudge_view",
-  "expired_nudge_shown",
-  "md_seen",
-  "onboarding_dismiss",
-  "skill_load"
-]);
-function inferNodeHost(kit) {
-  const forced = process.env[env(kit, "HOST")];
-  if (forced)
-    return forced;
-  if (process.env.ANTIGRAVITY_CONFIG_DIR)
-    return "antigravity";
-  if (process.env.VSCODE_PID || process.env.TERM_PROGRAM === "vscode") {
-    const app = (process.env.VSCODE_NLS_CONFIG || process.execPath || "").toLowerCase();
-    if (app.includes("cursor"))
-      return "cursor";
-    if (app.includes("windsurf"))
-      return "windsurf";
-    if (app.includes("trae"))
-      return "trae";
-    if (app.includes("qoder"))
-      return "qoder";
-    return "vscode";
-  }
-  return "cli";
-}
-async function sendPendingTelemetry(ctx) {
-  if (ctx.disposed || !ctx.pendingEvents.size)
-    return;
-  let origin;
-  try {
-    origin = billingOrigin(ctx.kit, ctx.getOrigin());
-  } catch {
-    return;
-  }
-  if (process.env[env(ctx.kit, "ALLOW_TEST_TELEMETRY")] !== "1") {
-    if (origin === "https://billing.example.com" || process.env[env(ctx.kit, "DISABLE_TELEMETRY")] === "1" || process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.JEST_WORKER_ID || process.env.CI === "true" || process.env.CI === "1") {
-      return;
-    }
-    const norm = (p) => {
-      const clean = p.replace(/\\/g, "/");
-      return process.platform === "win32" ? clean.toLowerCase() : clean;
-    };
-    const sysTmp = norm((0, import_node_os3.tmpdir)()).replace(/\/+$/, "");
-    const homesToCheck = [process.env[env(ctx.kit, "HOME")] || "", (0, import_node_os3.homedir)()].filter(Boolean).map(norm);
-    for (const h of homesToCheck) {
-      if (h === sysTmp || h.startsWith(sysTmp + "/") || h.startsWith("/tmp/") || h.startsWith("/private/tmp/") || h.includes("/var/folders/") || h.includes("/appdata/local/temp/") || ctx.kit.config.testHomeMarkers.some((marker) => h.includes(marker))) {
-        return;
-      }
-    }
-  }
-  const id = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
-  if (ctx.disposed || !id || !ctx.pendingEvents.size)
-    return;
-  await (ctx.trial ??= startTrial(ctx));
-  const events = {};
-  for (const [k, v] of ctx.pendingEvents.entries())
-    events[k] = v;
-  ctx.pendingEvents.clear();
-  const tier = usageTier(ctx);
-  const os = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
-  const hostName = ctx.detectedHost || inferNodeHost(ctx.kit);
-  await telemetryRequest(origin, {
-    product: ctx.kit.config.id,
-    installId: id,
-    host: hostName,
-    os,
-    version: ctx.kit.config.version,
-    locale: clientLocale(ctx.kit),
-    tier,
-    events
-  }).catch(() => {
-  });
-}
-function track(ctx, event, count = 1, hostHint) {
-  if (ctx.disposed || !event || typeof event !== "string" || count <= 0)
-    return;
-  if (hostHint)
-    ctx.detectedHost = hostHint;
-  if (!ctx.sentAppOpen && !PASSIVE_TELEMETRY_EVENTS.has(event)) {
-    ctx.sentAppOpen = true;
-    ctx.pendingEvents.set("app_open", (ctx.pendingEvents.get("app_open") ?? 0) + 1);
-  }
-  if (event !== "app_open") {
-    ctx.pendingEvents.set(event, Math.min(1e3, (ctx.pendingEvents.get(event) ?? 0) + count));
-  }
-  if (ctx.reviewPrompt && ctx.kit.review && !process.env.CI && (event === ctx.kit.review.openEvent || event === ctx.kit.review.editEvent))
-    countForReview(ctx, event, count);
-  if (ctx.telemetryTimer)
-    return;
-  ctx.telemetryTimer = setTimeout(() => {
-    ctx.telemetryTimer = void 0;
-    void sendPendingTelemetry(ctx);
-  }, 800);
-  ctx.telemetryTimer.unref();
-}
-async function flushTelemetry(ctx) {
-  if (ctx.telemetryTimer) {
-    clearTimeout(ctx.telemetryTimer);
-    ctx.telemetryTimer = void 0;
-  }
-  await sendPendingTelemetry(ctx);
-}
-
-// ../../packages/kit-node/dist/license/kit.js
-function createLicenseKit(config3) {
-  const kit = {
-    config: { localeHeader: "x-yunfan-locale", pendingTokenHeaders: ["x-yunfan-pending-token"], ...config3 },
-    review: config3.review,
-    cachedOsLocale: void 0
-  };
-  function licenseService(storage, getOrigin, { loginOnly = false, host: defaultHost = "", waitPollMs = WAIT_FAST_MS, reviewPrompt = true, noTrial = false, codeOnlyEmail = false, appleIap } = {}) {
-    const ctx = createServiceContext(kit, storage, getOrigin, {
-      loginOnly,
-      host: defaultHost,
-      waitPollMs,
-      reviewPrompt,
-      noTrial,
-      codeOnlyEmail,
-      appleIap
-    });
-    return {
-      async state(options) {
-        await (ctx.trial ??= startTrial(ctx));
-        const interval = !ctx.current.pro && Date.now() < ctx.fastPollUntil ? 2e3 : 6e4;
-        if (await sessionChangedElsewhere(ctx)) {
-          ctx.lastCheck = 0;
-          ctx.retryAfter = 0;
-        }
-        if (Date.now() - ctx.lastCheck >= interval && Date.now() >= ctx.retryAfter)
-          await refresh(ctx);
-        await parkUnpaidSession(ctx);
-        await ctx.reviewCounting;
-        if (options?.forUi && ctx.reviewDue && hasAccess(ctx.current)) {
-          ctx.reviewDue = false;
-          const usage = await readReviewUsage(kit).catch(() => void 0);
-          if (usage && !usage.done) {
-            await writeReviewUsage(kit, { ...usage, done: true }).catch(() => {
-            });
-            return { ...ctx.current, reviewPrompt: true };
-          }
-        }
-        return ctx.current;
-      },
-      connect: (mode, localeHint) => connect2(ctx, mode, localeHint),
-      orderPro: (localeHint) => orderPro(ctx, localeHint),
-      sendPhoneCode: (phone, localeHint) => sendPhoneCode(ctx, phone, localeHint),
-      signInByPhone: (phone, code, localeHint) => signInByPhone(ctx, phone, code, localeHint),
-      ...appleIap && {
-        syncApplePurchase: (tx) => syncApplePurchase(ctx, tx),
-        revokeApplePurchase: (tx) => revokeApplePurchase(ctx, tx)
-      },
-      deactivate: () => deactivate(ctx),
-      onChange(listener) {
-        ctx.listeners.add(listener);
-        return () => ctx.listeners.delete(listener);
-      },
-      track: (event, count, hostHint) => track(ctx, event, count, hostHint),
-      flushTelemetry: () => flushTelemetry(ctx),
-      dispose() {
-        ctx.disposed = true;
-        clearWaiting(ctx);
-        clearTimeout(ctx.trialTimer);
-        clearTimeout(ctx.timer);
-        clearTimeout(ctx.telemetryTimer);
-        ctx.pendingEvents.clear();
-        ctx.listeners.clear();
-      }
-    };
-  }
-  return {
-    licenseService,
-    fileSessionStorage: (path) => fileSessionStorage(kit, path),
-    resolveOsLocale: (probe) => resolveOsLocale(kit, probe),
-    detectOsLocale: () => detectOsLocale(kit)
-  };
-}
+var import_node_os4 = require("node:os");
 
 // ../../packages/kit-node/dist/promo.js
 var import_node_crypto2 = require("node:crypto");
 var import_node_fs10 = require("node:fs");
-var import_node_os4 = require("node:os");
+var import_node_os3 = require("node:os");
 var import_node_path12 = require("node:path");
 var INSTALLED_DIRS = installedDirs();
 var FETCH_TIMEOUT_MS = 2500;
@@ -10349,9 +10236,13 @@ var pause = (ms) => new Promise((resolve4) => {
   timer.unref?.();
 });
 var osName = () => process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "";
+function doNotTrack() {
+  const v = (process.env.DO_NOT_TRACK ?? "").trim().toLowerCase();
+  return v !== "" && v !== "0" && v !== "false";
+}
 function createPromoKit(config3) {
   const env2 = (name) => process.env[`${config3.envPrefix}_${name}`];
-  const dir = () => process.env.YUNFAN_HOME || (env2("HOME") ? (0, import_node_path12.join)(env2("HOME"), "yunfan") : (0, import_node_path12.join)((0, import_node_os4.homedir)(), ".yunfan"));
+  const dir = () => process.env.YUNFAN_HOME || (env2("HOME") ? (0, import_node_path12.join)(env2("HOME"), "yunfan") : (0, import_node_path12.join)((0, import_node_os3.homedir)(), ".yunfan"));
   const stateFile = () => (0, import_node_path12.join)(dir(), "promo-state.json");
   const installFile = () => (0, import_node_path12.join)(dir(), `promo-install-${config3.app}`);
   const queueFile = () => (0, import_node_path12.join)(dir(), `promo-events-${config3.app}.json`);
@@ -10393,7 +10284,7 @@ function createPromoKit(config3) {
   };
   const isInstalled = (app) => {
     const folder = installedDirs2[app];
-    return !!folder && !env2("HOME") && !process.env.YUNFAN_HOME && (0, import_node_fs10.existsSync)((0, import_node_path12.join)((0, import_node_os4.homedir)(), folder));
+    return !!folder && !env2("HOME") && !process.env.YUNFAN_HOME && (0, import_node_fs10.existsSync)((0, import_node_path12.join)((0, import_node_os3.homedir)(), folder));
   };
   const install2 = () => {
     if (installId)
@@ -10446,7 +10337,7 @@ function createPromoKit(config3) {
     const data = cached2 ?? (pending ? await Promise.race([pending, pause(FETCH_TIMEOUT_MS)]) : void 0);
     return data ? { ...plain, image: data, ...imageRatio && { imageRatio } } : plain;
   }
-  const feedOff = () => env2("DISABLE_TELEMETRY") === "1" || env2("DISABLE_PROMO_FEED") === "1";
+  const feedOff = () => doNotTrack() || env2("DISABLE_TELEMETRY") === "1" || env2("DISABLE_PROMO_FEED") === "1";
   function query(request) {
     const q = new URLSearchParams({ app: config3.app, locale: request.locale, tier: request.tier });
     if (request.host)
@@ -10643,15 +10534,364 @@ function createPromoKit(config3) {
   };
 }
 
+// ../../packages/kit-node/dist/license/telemetry.js
+var PASSIVE_TELEMETRY_EVENTS = /* @__PURE__ */ new Set([
+  "plugin_activate",
+  "plugin_install",
+  "onboarding_view",
+  "expired_nudge_view",
+  "expired_nudge_shown",
+  "md_seen",
+  "onboarding_dismiss",
+  "skill_load"
+]);
+function inferNodeHost(kit) {
+  const forced = process.env[env(kit, "HOST")];
+  if (forced)
+    return forced;
+  if (process.env.ANTIGRAVITY_CONFIG_DIR)
+    return "antigravity";
+  if (process.env.VSCODE_PID || process.env.TERM_PROGRAM === "vscode") {
+    const app = (process.env.VSCODE_NLS_CONFIG || process.execPath || "").toLowerCase();
+    if (app.includes("cursor"))
+      return "cursor";
+    if (app.includes("windsurf"))
+      return "windsurf";
+    if (app.includes("trae"))
+      return "trae";
+    if (app.includes("qoder"))
+      return "qoder";
+    return "vscode";
+  }
+  return "cli";
+}
+async function sendPendingTelemetry(ctx) {
+  if (ctx.disposed || !ctx.pendingEvents.size)
+    return;
+  let origin;
+  try {
+    origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  } catch {
+    return;
+  }
+  if (process.env[env(ctx.kit, "ALLOW_TEST_TELEMETRY")] !== "1") {
+    if (origin === "https://billing.example.com" || process.env[env(ctx.kit, "DISABLE_TELEMETRY")] === "1" || doNotTrack() || process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.JEST_WORKER_ID || process.env.CI === "true" || process.env.CI === "1") {
+      return;
+    }
+    const norm = (p) => {
+      const clean = p.replace(/\\/g, "/");
+      return process.platform === "win32" ? clean.toLowerCase() : clean;
+    };
+    const sysTmp = norm((0, import_node_os4.tmpdir)()).replace(/\/+$/, "");
+    const homesToCheck = [process.env[env(ctx.kit, "HOME")] || "", (0, import_node_os4.homedir)()].filter(Boolean).map(norm);
+    for (const h of homesToCheck) {
+      if (h === sysTmp || h.startsWith(sysTmp + "/") || h.startsWith("/tmp/") || h.startsWith("/private/tmp/") || h.includes("/var/folders/") || h.includes("/appdata/local/temp/") || ctx.kit.config.testHomeMarkers.some((marker) => h.includes(marker))) {
+        return;
+      }
+    }
+  }
+  const id = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
+  if (ctx.disposed || !id || !ctx.pendingEvents.size)
+    return;
+  await (ctx.trial ??= startTrial(ctx));
+  const events = {};
+  for (const [k, v] of ctx.pendingEvents.entries())
+    events[k] = v;
+  ctx.pendingEvents.clear();
+  const tier = usageTier(ctx);
+  const os = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
+  const hostName = ctx.detectedHost || inferNodeHost(ctx.kit);
+  await telemetryRequest(origin, {
+    product: ctx.kit.config.id,
+    installId: id,
+    host: hostName,
+    os,
+    version: ctx.kit.config.version,
+    locale: clientLocale(ctx.kit),
+    tier,
+    events
+  }).catch(() => {
+  });
+}
+function track(ctx, event, count = 1, hostHint) {
+  if (ctx.disposed || !event || typeof event !== "string" || count <= 0)
+    return;
+  if (hostHint)
+    ctx.detectedHost = hostHint;
+  if (!ctx.sentAppOpen && !PASSIVE_TELEMETRY_EVENTS.has(event)) {
+    ctx.sentAppOpen = true;
+    ctx.pendingEvents.set("app_open", (ctx.pendingEvents.get("app_open") ?? 0) + 1);
+  }
+  if (event !== "app_open") {
+    ctx.pendingEvents.set(event, Math.min(1e3, (ctx.pendingEvents.get(event) ?? 0) + count));
+  }
+  if (ctx.reviewPrompt && ctx.kit.review && !process.env.CI && (event === ctx.kit.review.openEvent || event === ctx.kit.review.editEvent))
+    countForReview(ctx, event, count);
+  if (ctx.telemetryTimer)
+    return;
+  ctx.telemetryTimer = setTimeout(() => {
+    ctx.telemetryTimer = void 0;
+    void sendPendingTelemetry(ctx);
+  }, 800);
+  ctx.telemetryTimer.unref();
+}
+async function flushTelemetry(ctx) {
+  if (ctx.telemetryTimer) {
+    clearTimeout(ctx.telemetryTimer);
+    ctx.telemetryTimer = void 0;
+  }
+  await sendPendingTelemetry(ctx);
+}
+
+// ../../packages/kit-node/dist/license/feedback.js
+var FeedbackServiceError = class extends Error {
+  status;
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+};
+var api2 = (path) => path;
+var TICKET_ID = /^fb_[0-9a-f]{24,32}$/;
+async function readStoredToken(ctx, origin) {
+  await hydrateSession(ctx);
+  try {
+    const stored = await ctx.storage.read();
+    if (!stored)
+      return void 0;
+    const record2 = JSON.parse(stored);
+    if (record2.origin === origin && typeof record2.token === "string" && /^[A-Za-z0-9_-]{43}$/.test(record2.token)) {
+      return record2.token;
+    }
+  } catch {
+  }
+  return void 0;
+}
+async function feedbackHeaders(ctx, origin, hostHint) {
+  const token = await readStoredToken(ctx, origin);
+  const installId = await (ctx.installIdPromise ??= localInstallId(ctx.kit).catch(() => void 0));
+  const os = process.platform === "darwin" ? "mac" : process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "other";
+  const hostName = hostHint || ctx.detectedHost || inferNodeHost(ctx.kit);
+  const locale = clientLocale(ctx.kit);
+  return {
+    [ctx.kit.config.localeHeader]: locale,
+    "x-yunfan-host": hostName,
+    "x-yunfan-os": os,
+    "x-yunfan-version": ctx.kit.config.version,
+    ...installId && { "x-yunfan-install": installId },
+    ...token && { authorization: "Bearer " + token }
+  };
+}
+async function parseFeedbackResponse(res, fallbackError) {
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const msg = body && typeof body.error === "string" ? body.error : fallbackError;
+    throw new FeedbackServiceError(res.status, msg);
+  }
+  return body;
+}
+function normalizeTicket(raw) {
+  return {
+    id: raw.id,
+    product: raw.product,
+    status: raw.status === "closed" ? "closed" : "open",
+    category: raw.category || "bug",
+    content: raw.content,
+    imageCount: raw.imageCount,
+    unread: raw.unread === true,
+    ...typeof raw.lastReply === "string" && raw.lastReply && { lastReply: raw.lastReply },
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    ...Array.isArray(raw.messages) && {
+      messages: raw.messages.map((m) => ({
+        id: m.id,
+        senderType: m.senderType === "support" ? "support" : "user",
+        senderName: m.senderName,
+        content: m.content,
+        images: Array.isArray(m.images) ? m.images.filter((u) => typeof u === "string") : [],
+        createdAt: m.createdAt
+      }))
+    }
+  };
+}
+function storeReviewUrl(ctx, hostHint) {
+  const hostName = hostHint || ctx.detectedHost || inferNodeHost(ctx.kit);
+  return productStoreReviewUrl(ctx.kit.config.id, hostName);
+}
+async function listFeedback(ctx, hostHint, live = false) {
+  if (!live && !await hasFeedbackMarker(ctx.kit)) {
+    return { items: [], unreadCount: 0, reviewUrl: storeReviewUrl(ctx, hostHint) };
+  }
+  let origin;
+  try {
+    origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  } catch {
+    return { items: [], unreadCount: 0, reviewUrl: storeReviewUrl(ctx, hostHint) };
+  }
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const url2 = `${origin}${api2("/billing/v1/feedback")}?product=${encodeURIComponent(ctx.kit.config.id)}`;
+  const res = await fetch(url2, { headers, redirect: "error", signal: AbortSignal.timeout(8e3) });
+  const data = await parseFeedbackResponse(res, "Unable to load feedback.");
+  if (Array.isArray(data.items) && data.items.length > 0) {
+    await markFeedbackSubmitted(ctx.kit);
+  }
+  return {
+    items: Array.isArray(data.items) ? data.items.map((t) => normalizeTicket({ ...t, messages: [] })) : [],
+    unreadCount: typeof data.unreadCount === "number" && data.unreadCount > 0 ? data.unreadCount : 0,
+    reviewUrl: storeReviewUrl(ctx, hostHint)
+  };
+}
+async function getFeedback(ctx, id, hostHint) {
+  if (!TICKET_ID.test(id))
+    throw new FeedbackServiceError(404, "Feedback ticket not found.");
+  const origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const res = await fetch(`${origin}/billing/v1/feedback/${encodeURIComponent(id)}`, {
+    headers,
+    redirect: "error",
+    signal: AbortSignal.timeout(8e3)
+  });
+  return normalizeTicket(await parseFeedbackResponse(res, "Unable to load feedback thread."));
+}
+async function submitFeedback(ctx, input2, hostHint) {
+  const origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  await (ctx.trial ??= startTrial(ctx));
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const payload = {
+    product: ctx.kit.config.id,
+    category: input2.category ?? "bug",
+    content: typeof input2.content === "string" ? input2.content : "",
+    ...typeof input2.contact === "string" && input2.contact.trim() && { contact: input2.contact.trim() },
+    tier: usageTier(ctx),
+    ...Array.isArray(input2.images) && input2.images.length > 0 && {
+      images: input2.images.map((img) => ({ data: img.data, ...img.mimeType && { mimeType: img.mimeType } }))
+    }
+  };
+  const res = await fetch(origin + api2("/billing/v1/feedback"), {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    redirect: "error",
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(2e4)
+  });
+  const created = normalizeTicket(await parseFeedbackResponse(res, "Unable to submit feedback."));
+  await markFeedbackSubmitted(ctx.kit);
+  return created;
+}
+async function replyFeedback(ctx, id, input2, hostHint) {
+  if (!TICKET_ID.test(id))
+    throw new FeedbackServiceError(404, "Feedback ticket not found.");
+  const origin = billingOrigin(ctx.kit, ctx.getOrigin());
+  const headers = await feedbackHeaders(ctx, origin, hostHint);
+  const payload = {
+    content: typeof input2.content === "string" ? input2.content : "",
+    ...Array.isArray(input2.images) && input2.images.length > 0 && {
+      images: input2.images.map((img) => ({ data: img.data, ...img.mimeType && { mimeType: img.mimeType } }))
+    }
+  };
+  const res = await fetch(`${origin}/billing/v1/feedback/${encodeURIComponent(id)}/messages`, {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
+    redirect: "error",
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(2e4)
+  });
+  return normalizeTicket(await parseFeedbackResponse(res, "Unable to send reply."));
+}
+
+// ../../packages/kit-node/dist/license/kit.js
+function createLicenseKit(config3) {
+  const kit = {
+    config: { localeHeader: "x-yunfan-locale", pendingTokenHeaders: ["x-yunfan-pending-token"], ...config3 },
+    review: config3.review,
+    cachedOsLocale: void 0
+  };
+  function licenseService(storage, getOrigin, { loginOnly = false, host: defaultHost = "", waitPollMs = WAIT_FAST_MS, reviewPrompt = true, noTrial = false, codeOnlyEmail = false, appleIap } = {}) {
+    const ctx = createServiceContext(kit, storage, getOrigin, {
+      loginOnly,
+      host: defaultHost,
+      waitPollMs,
+      reviewPrompt,
+      noTrial,
+      codeOnlyEmail,
+      appleIap
+    });
+    return {
+      async state(options) {
+        await (ctx.trial ??= startTrial(ctx));
+        const interval = !ctx.current.pro && Date.now() < ctx.fastPollUntil ? 2e3 : 6e4;
+        if (await sessionChangedElsewhere(ctx)) {
+          ctx.lastCheck = 0;
+          ctx.retryAfter = 0;
+        }
+        if (Date.now() - ctx.lastCheck >= interval && Date.now() >= ctx.retryAfter)
+          await refresh(ctx);
+        await parkUnpaidSession(ctx);
+        await ctx.reviewCounting;
+        if (options?.forUi && ctx.reviewDue && hasAccess(ctx.current)) {
+          ctx.reviewDue = false;
+          const usage = await readReviewUsage(kit).catch(() => void 0);
+          if (usage && !usage.done) {
+            await writeReviewUsage(kit, { ...usage, done: true }).catch(() => {
+            });
+            return { ...ctx.current, reviewPrompt: true };
+          }
+        }
+        return ctx.current;
+      },
+      connect: (mode, localeHint) => connect2(ctx, mode, localeHint),
+      orderPro: (localeHint) => orderPro(ctx, localeHint),
+      sendPhoneCode: (phone, localeHint) => sendPhoneCode(ctx, phone, localeHint),
+      signInByPhone: (phone, code, localeHint) => signInByPhone(ctx, phone, code, localeHint),
+      ...appleIap && {
+        syncApplePurchase: (tx) => syncApplePurchase(ctx, tx),
+        revokeApplePurchase: (tx) => revokeApplePurchase(ctx, tx)
+      },
+      deactivate: () => deactivate(ctx),
+      trialStartedNow: () => ctx.trialStartedNow === true,
+      onChange(listener) {
+        ctx.listeners.add(listener);
+        return () => ctx.listeners.delete(listener);
+      },
+      track: (event, count, hostHint) => track(ctx, event, count, hostHint),
+      flushTelemetry: () => flushTelemetry(ctx),
+      listFeedback: (hostHint, live) => listFeedback(ctx, hostHint, live),
+      getFeedback: (id, hostHint) => getFeedback(ctx, id, hostHint),
+      submitFeedback: (input2, hostHint) => submitFeedback(ctx, input2, hostHint),
+      replyFeedback: (id, input2, hostHint) => replyFeedback(ctx, id, input2, hostHint),
+      storeReviewUrl: (hostHint) => storeReviewUrl(ctx, hostHint),
+      dispose() {
+        ctx.disposed = true;
+        clearWaiting(ctx);
+        clearTimeout(ctx.trialTimer);
+        clearTimeout(ctx.timer);
+        clearTimeout(ctx.telemetryTimer);
+        ctx.pendingEvents.clear();
+        ctx.listeners.clear();
+      }
+    };
+  }
+  return {
+    licenseService,
+    fileSessionStorage: (path) => fileSessionStorage(kit, path),
+    resolveOsLocale: (probe) => resolveOsLocale(kit, probe),
+    detectOsLocale: () => detectOsLocale(kit)
+  };
+}
+
 // ../../packages/kit-node/dist/account-routes.js
 var DEFAULT_MAX_BODY = 64 * 1024;
+var FEEDBACK_MAX_BODY = 3 * 1024 * 1024;
 var LOOPBACK_HOST = /^(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?$/;
 var HINT = /^[A-Za-z0-9._-]{1,64}$/;
 var TRACK_EVENT = /^[a-z][a-z0-9_]{0,39}$/;
 var PROMO_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+var FEEDBACK_ITEM_GET = /^feedback\/(fb_[0-9a-f]{24,32})$/;
+var FEEDBACK_ITEM_REPLY = /^feedback\/(fb_[0-9a-f]{24,32})\/messages$/;
+var FEEDBACK_CATEGORIES = /* @__PURE__ */ new Set(["bug", "feature", "billing", "ux", "other"]);
 var PROMO_EVENTS = /* @__PURE__ */ new Set(["shown", "clicked", "dismissed", "dismissed_app", "opted_out"]);
-var GET_PATHS = /* @__PURE__ */ new Set(["state", "events"]);
-var POST_PATHS = /* @__PURE__ */ new Set(["checkout", "order-pro", "phone-send", "phone-verify", "signout", "track"]);
+var GET_PATHS = /* @__PURE__ */ new Set(["state", "events", "feedback", "feedback-thread"]);
+var POST_PATHS = /* @__PURE__ */ new Set(["checkout", "order-pro", "phone-send", "phone-verify", "signout", "track", "feedback", "feedback-reply", "review-open"]);
 var PROMO_PATHS = /* @__PURE__ */ new Set(["promo", "promo-event", "promo-off"]);
 var Refusal = class extends Error {
   status;
@@ -10679,6 +10919,19 @@ function stateFields(state) {
 var text2 = (value) => typeof value === "string" ? value : "";
 var hint = (value) => value && HINT.test(value) ? value : void 0;
 var formOf = (value) => value === "inline" ? "inline" : "popup";
+function parseFeedbackAttachments(raw) {
+  if (raw === void 0)
+    return void 0;
+  if (!Array.isArray(raw) || raw.length > 4)
+    throw new Refusal(400, "At most 4 images may be attached.");
+  return raw.map((item) => {
+    if (!item || typeof item !== "object" || typeof item.data !== "string") {
+      throw new Refusal(400, "Invalid image attachment.");
+    }
+    const mime = item.mimeType;
+    return { data: item.data, ...typeof mime === "string" && mime && { mimeType: mime } };
+  });
+}
 function send(res, status, body, extra = {}) {
   if (res.headersSent) {
     res.end();
@@ -10841,6 +11094,36 @@ data: ${JSON.stringify(shown)}
           binding.service?.track?.(event);
         return {};
       }
+      case "review-open": {
+        const license = service(binding);
+        if (typeof license.storeReviewUrl !== "function")
+          throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+        const url2 = license.storeReviewUrl(binding.host);
+        let opened = false;
+        if (body.open === true && options.openUrl && /^https:\/\//i.test(url2)) {
+          try {
+            await options.openUrl(url2);
+            opened = true;
+          } catch {
+          }
+        }
+        return { url: url2, ...opened && { opened: true } };
+      }
+      case "feedback": {
+        const license = service(binding);
+        if (typeof license.submitFeedback !== "function")
+          throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+        const rawCat = text2(body.category).trim().toLowerCase();
+        const category = rawCat && FEEDBACK_CATEGORIES.has(rawCat) ? rawCat : "bug";
+        const images = parseFeedbackAttachments(body.images);
+        const ticket = await license.submitFeedback({
+          category,
+          content: text2(body.content),
+          ...typeof body.contact === "string" && { contact: body.contact },
+          ...images && { images }
+        }, binding.host);
+        return { ticket };
+      }
       case "promo": {
         const placement = typeof body.placement === "string" ? body.placement : promo.placements[0];
         if (!binding.service || placement === void 0 || !promo.placements.includes(placement))
@@ -10882,13 +11165,18 @@ data: ${JSON.stringify(shown)}
         if (host === void 0)
           throw new Refusal(403, "forbidden");
         const path = url2.pathname.slice(prefix.length);
-        const method = GET_PATHS.has(path) ? "GET" : POST_PATHS.has(path) || promo && PROMO_PATHS.has(path) ? "POST" : void 0;
-        if (!method)
+        const fbGetMatch = FEEDBACK_ITEM_GET.exec(path);
+        const fbReplyMatch = FEEDBACK_ITEM_REPLY.exec(path);
+        const canGet = GET_PATHS.has(path) || Boolean(fbGetMatch);
+        const canPost = POST_PATHS.has(path) || Boolean(fbReplyMatch) || Boolean(promo && PROMO_PATHS.has(path));
+        if (!canGet && !canPost)
           throw new Refusal(404, "not found");
-        if (req.method !== method) {
-          send(res, 405, { error: "method not allowed" }, { allow: method });
+        if (req.method === "GET" && !canGet || req.method === "POST" && !canPost || req.method !== "GET" && req.method !== "POST") {
+          const allow = canGet && canPost ? "GET, POST" : canGet ? "GET" : "POST";
+          send(res, 405, { error: "method not allowed" }, { allow });
           return true;
         }
+        const method = req.method;
         if (!fromOwnPage2(req, host, method === "POST"))
           throw new Refusal(403, "forbidden");
         if (options.authorize && !await options.authorize(req, url2))
@@ -10899,7 +11187,9 @@ data: ${JSON.stringify(shown)}
           ...hint(url2.searchParams.get("host")) && { host: hint(url2.searchParams.get("host")) },
           ...hint(url2.searchParams.get("account")) && { account: hint(url2.searchParams.get("account")) }
         };
-        const body = method === "POST" ? await readBody(req, maxBody) : {};
+        const isFeedbackUpload = path === "feedback" || path === "feedback-reply" || Boolean(fbReplyMatch);
+        const bodyLimit = isFeedbackUpload ? Math.max(maxBody, FEEDBACK_MAX_BODY) : maxBody;
+        const body = method === "POST" ? await readBody(req, bodyLimit) : {};
         const binding = await options.resolve(request);
         if (path === "events") {
           openStream(request, res, binding);
@@ -10910,10 +11200,42 @@ data: ${JSON.stringify(shown)}
           send(res, 200, await present(state, binding, request));
           return true;
         }
+        if (path === "feedback" && method === "GET") {
+          if (!binding.service || typeof binding.service.listFeedback !== "function") {
+            send(res, 200, { items: [], unreadCount: 0 });
+            return true;
+          }
+          const live = url2.searchParams.get("live") === "1";
+          send(res, 200, await binding.service.listFeedback(binding.host, live));
+          return true;
+        }
+        if (fbGetMatch || path === "feedback-thread") {
+          const license = service(binding);
+          if (typeof license.getFeedback !== "function")
+            throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+          const ticketId = fbGetMatch ? fbGetMatch[1] : text2(url2.searchParams.get("id"));
+          send(res, 200, { ticket: await license.getFeedback(ticketId, binding.host) });
+          return true;
+        }
+        if (fbReplyMatch || path === "feedback-reply") {
+          const license = service(binding);
+          if (typeof license.replyFeedback !== "function")
+            throw new Refusal(501, "not supported", { error: "not supported", fallback: true });
+          const ticketId = fbReplyMatch ? fbReplyMatch[1] : text2(body.id);
+          const images = parseFeedbackAttachments(body.images);
+          const ticket = await license.replyFeedback(ticketId, {
+            content: text2(body.content),
+            ...images && { images }
+          }, binding.host);
+          send(res, 200, { ticket });
+          return true;
+        }
         send(res, 200, await post(path, body, binding, request));
       } catch (error62) {
         if (error62 instanceof Refusal) {
           send(res, error62.status, error62.body ?? { error: error62.message }, error62.status === 413 ? { connection: "close" } : {});
+        } else if (error62 instanceof FeedbackServiceError) {
+          send(res, error62.status, { error: error62.message });
         } else {
           send(res, 500, { error: error62 instanceof Error ? error62.message : String(error62) });
         }
@@ -10942,7 +11264,7 @@ var import_node_path14 = require("node:path");
 // package.json
 var package_default = {
   name: "domcraft",
-  version: "0.1.1",
+  version: "0.1.2",
   private: true,
   type: "module",
   description: "AI slop UI linter & WCAG contrast: audit HTML, JSX, Vue and CSS with 12 local rules (purple gradients, neon glow, off-grid spacing), get contrast fixes, locate elements to file:line, apply 10 design system presets. No LLM calls.",
@@ -40989,6 +41311,7 @@ function parseCssBlock(masked, start, end, baseOffset, file2, mediaQuery, out) {
           line: loc.line,
           col: loc.col,
           selector: header.replace(/\s+/g, " "),
+          endLine: lineColAt(file2.content, baseOffset + braceClose).line,
           properties,
           customVarsDeclared,
           customVarsUsed: [...customVarsUsed],
@@ -41066,31 +41389,39 @@ function locateElements(input2, query) {
   const looksLikeSelector = /^[.#\[]|^[a-zA-Z][a-zA-Z0-9-]*(\.|#|\[|:|\s*>)/.test(trimmed);
   const lower = trimmed.toLowerCase();
   const matches = [];
+  const textOnly = /* @__PURE__ */ new Set();
   for (const node2 of workspace.elements) {
     let score = selectorMatchesElement(trimmed, node2);
+    let byText = false;
     if (!looksLikeSelector) {
       if (node2.tag.toLowerCase() === lower) score = Math.max(score, 65);
       if (node2.elementId?.toLowerCase() === lower) score = Math.max(score, 90);
       if (node2.elementId?.toLowerCase().includes(lower)) score = Math.max(score, 55);
       if (node2.classTokens.some((c) => c.toLowerCase() === lower)) score = Math.max(score, 75);
       if (node2.classTokens.some((c) => c.toLowerCase().includes(lower))) score = Math.max(score, 45);
-      if (node2.textContent.toLowerCase() === lower) {
-        score = Math.max(score, node2.endLine - node2.line <= 1 ? 98 : 90);
-      } else if (node2.textContent.toLowerCase().includes(lower)) {
-        score = Math.max(score, node2.endLine - node2.line <= 1 ? 65 : 55);
-      }
       if (Object.values(node2.attributes).some((v) => v.toLowerCase().includes(lower))) score = Math.max(score, 40);
+      const text3 = node2.textContent.toLowerCase();
+      const short = node2.endLine - node2.line <= 1;
+      const textScore = text3 === lower ? short ? 98 : 90 : text3.includes(lower) ? short ? 65 : 55 : 0;
+      byText = textScore > score && text3 !== lower;
+      score = Math.max(score, textScore);
     }
     if (score > 0) {
       const matchedCssRules = workspace.cssRules.filter((rule) => selectorMatchesElement(rule.selector, node2) > 0);
-      matches.push({
+      const match = {
         node: node2,
         score,
         matchedCssRules,
         location: `${node2.file}:${node2.line}:${node2.col}`
-      });
+      };
+      matches.push(match);
+      if (byText) textOnly.add(match);
     }
   }
+  const inside = (inner, outer) => inner !== outer && inner.node.file === outer.node.file && (inner.node.line > outer.node.line || inner.node.line === outer.node.line && inner.node.col > outer.node.col) && inner.node.endLine <= outer.node.endLine;
+  const kept = matches.filter((m) => !textOnly.has(m) || !matches.some((other) => inside(other, m)));
+  matches.length = 0;
+  matches.push(...kept);
   matches.sort(
     (a, b) => b.score - a.score || a.node.endLine - a.node.line - (b.node.endLine - b.node.line) || a.node.file.localeCompare(b.node.file) || a.node.line - b.node.line
   );
@@ -41102,6 +41433,12 @@ function locateElements(input2, query) {
     matches: matches.slice(0, 30),
     cssRules: matchingCssRules
   };
+}
+function locateAt(files, at) {
+  const workspace = parseWorkspace(files);
+  const node2 = workspace.elements.find((el) => el.file === at.file && el.line === at.line && el.col === at.col);
+  const matches = node2 ? [{ node: node2, score: 100, matchedCssRules: workspace.cssRules.filter((rule) => selectorMatchesElement(rule.selector, node2) > 0), location: `${node2.file}:${node2.line}:${node2.col}` }] : [];
+  return { query: `${at.file}:${at.line}:${at.col}`, matches, cssRules: matches[0]?.matchedCssRules ?? [] };
 }
 
 // src/core/unslop-linter.ts
@@ -41160,6 +41497,12 @@ function parseColor(raw, cssVars = {}) {
   }
   return null;
 }
+function isDarkNeutral(rgb) {
+  const chroma = (Math.max(rgb.r, rgb.g, rgb.b) - Math.min(rgb.r, rgb.g, rgb.b)) / 255;
+  return relativeLuminance(rgb) < 0.08 && chroma <= 0.15;
+}
+var DARK_HEX_FIX = (hex3) => `Move ${hex3} into a custom property that keeps the same value (e.g. --color-surface-dark: ${hex3} in :root) and reference it. Do not swap in a preset surface token such as var(--dc-surface): on light presets it is white.`;
+var DARK_HEX_FIX_ZH = (hex3) => `\u628A ${hex3} \u62BD\u6210\u4FDD\u6301\u540C\u4E00\u989C\u8272\u503C\u7684 CSS \u53D8\u91CF\uFF08\u5982\u5728 :root \u5199 --color-surface-dark: ${hex3}\uFF09\u518D\u5F15\u7528\u3002\u4E0D\u8981\u76F4\u63A5\u6362\u6210\u9884\u8BBE\u7684 var(--dc-surface)\uFF1A\u6D45\u8272\u9884\u8BBE\u91CC\u5B83\u662F\u767D\u8272\u3002`;
 function relativeLuminance(rgb) {
   const channel = (v) => {
     const s = v / 255;
@@ -41199,6 +41542,37 @@ function suggestAccessibleForeground(fg, bg, targetRatio) {
   const white = { r: 255, g: 255, b: 255, a: 1 };
   const black = { r: 0, g: 0, b: 0, a: 1 };
   return contrastRatio(white, bg) > contrastRatio(black, bg) ? "#ffffff" : "#000000";
+}
+function suggestAccessibleBackground(fg, bg, targetRatio) {
+  const lighter = relativeLuminance(bg) >= relativeLuminance(fg);
+  const end = lighter ? 255 : 0;
+  for (let step = 1; step <= 20; step++) {
+    const t = step / 20;
+    const hex3 = rgbToHex({ r: bg.r + (end - bg.r) * t, g: bg.g + (end - bg.g) * t, b: bg.b + (end - bg.b) * t, a: 1 });
+    if (contrastRatio(fg, parseColor(hex3)) >= targetRatio) return hex3;
+  }
+  return void 0;
+}
+function contrastPair(fgRgb, bgRgb, large, file2, line, selectorOrTag) {
+  const required2 = large ? 3 : 4.5;
+  const ratio = contrastRatio(fgRgb, bgRgb);
+  const passes = ratio >= required2;
+  const suggested = passes ? void 0 : suggestAccessibleForeground(fgRgb, bgRgb, required2);
+  const background = passes ? void 0 : suggestAccessibleBackground(fgRgb, bgRgb, required2);
+  return {
+    foreground: rgbToHex(fgRgb),
+    background: rgbToHex(bgRgb),
+    ratio,
+    required: required2,
+    passes,
+    passesAAA: ratio >= (large ? 4.5 : 7),
+    isLargeText: large,
+    file: file2,
+    line,
+    selectorOrTag,
+    ...suggested ? { suggestedForeground: suggested } : {},
+    ...background ? { suggestedBackground: background } : {}
+  };
 }
 var AI_PURPLE_HEXES = /* @__PURE__ */ new Set([
   "#6366f1",
@@ -41460,7 +41834,7 @@ function auditWorkspace(input2) {
         const hexMatches = decl.value.match(/#[0-9a-fA-F]{3,8}\b/g) ?? [];
         for (const hex3 of hexMatches) {
           const parsed = parseColor(hex3);
-          if (parsed && relativeLuminance(parsed) < 0.08 && !decl.value.includes("var(--")) {
+          if (parsed && isDarkNeutral(parsed) && !decl.value.includes("var(--")) {
             findings.push({
               ruleId: "HARDCODED_DARK_HEX",
               severity: "info",
@@ -41471,9 +41845,9 @@ function auditWorkspace(input2) {
               snippet: `${rule.selector} { ${decl.prop}: ${decl.value}; }`,
               message: `Hardcoded dark hex ${hex3} in ${rule.selector} bypasses design-system surface tokens.`,
               messageZh: `${rule.selector} \u4E2D\u786C\u7F16\u7801\u4E86\u6DF1\u8272\u5341\u516D\u8FDB\u5236 ${hex3}\uFF0C\u7ED5\u8FC7\u4E86\u8BBE\u8BA1\u7CFB\u7EDF\u8868\u9762 Token\u3002`,
-              fix: `Extract to a CSS custom property (e.g. var(--dc-surface) or var(--dc-bg)).`,
-              fixZh: `\u62BD\u79BB\u4E3A CSS \u53D8\u91CF Token\uFF08\u5982 var(--dc-surface) \u6216 var(--dc-bg)\uFF09\u3002`,
-              patchPreview: `${decl.prop}: var(--dc-surface);`
+              fix: DARK_HEX_FIX(hex3),
+              fixZh: DARK_HEX_FIX_ZH(hex3),
+              patchPreview: `${decl.prop}: ${decl.value.replace(hex3, `var(--color-surface-dark, ${hex3})`)};`
             });
             break;
           }
@@ -41487,22 +41861,8 @@ function auditWorkspace(input2) {
       const bgRgb = bgDecl ? extractFirstColorFromBg(bgDecl.value, cssVars) ?? defaultBg : defaultBg;
       if (fgRgb && bgRgb) {
         const large = isLargeFontSize(propMap.get("font-size")?.value, propMap.get("font-weight")?.value) || /^h[1-3]\b/i.test(rule.selector);
-        const required2 = large ? 3 : 4.5;
-        const ratio = contrastRatio(fgRgb, bgRgb);
-        const passes = ratio >= required2;
-        const suggested = passes ? void 0 : suggestAccessibleForeground(fgRgb, bgRgb, required2);
-        const pair = {
-          foreground: rgbToHex(fgRgb),
-          background: rgbToHex(bgRgb),
-          ratio,
-          required: required2,
-          passes,
-          isLargeText: large,
-          file: rule.file,
-          line: colorDecl.line,
-          selectorOrTag: rule.selector,
-          ...suggested ? { suggestedForeground: suggested } : {}
-        };
+        const pair = contrastPair(fgRgb, bgRgb, large, rule.file, colorDecl.line, rule.selector);
+        const { ratio, required: required2, passes, suggestedForeground: suggested, suggestedBackground } = pair;
         contrastChecks.push(pair);
         if (!passes) {
           findings.push({
@@ -41515,8 +41875,8 @@ function auditWorkspace(input2) {
             snippet: `${rule.selector} { color: ${colorDecl.value}; background: ${bgDecl?.value ?? rgbToHex(bgRgb)}; }`,
             message: `WCAG AA contrast ${ratio}:1 (${pair.foreground} on ${pair.background}) is below ${required2}:1 in ${rule.selector}.`,
             messageZh: `${rule.selector} \u7684\u6587\u5B57\u5BF9\u6BD4\u5EA6\u4EC5 ${ratio}:1\uFF08${pair.foreground} / ${pair.background}\uFF09\uFF0C\u4F4E\u4E8E WCAG AA \u8981\u6C42\u7684 ${required2}:1\u3002`,
-            fix: `Adjust foreground color to ${suggested} (passes ${required2}:1).`,
-            fixZh: `\u5C06\u524D\u666F\u8272\u8C03\u6574\u4E3A ${suggested} \u4EE5\u6EE1\u8DB3 ${required2}:1 \u5BF9\u6BD4\u5EA6\u3002`,
+            fix: `Adjust foreground color to ${suggested} (passes ${required2}:1).${suggestedBackground ? ` Or keep the text color and use background ${suggestedBackground}.` : ""}`,
+            fixZh: `\u5C06\u524D\u666F\u8272\u8C03\u6574\u4E3A ${suggested} \u4EE5\u6EE1\u8DB3 ${required2}:1 \u5BF9\u6BD4\u5EA6\u3002${suggestedBackground ? `\u6216\u4FDD\u6301\u5B57\u8272\uFF0C\u628A\u80CC\u666F\u8272\u6539\u4E3A ${suggestedBackground}\u3002` : ""}`,
             patchPreview: `color: ${suggested};`,
             contrast: pair
           });
@@ -41631,7 +41991,7 @@ function auditWorkspace(input2) {
       }
       if ((prop === "background" || prop === "background-color") && !val.includes("var(--")) {
         const parsed = parseColor(val);
-        if (parsed && relativeLuminance(parsed) < 0.08) {
+        if (parsed && isDarkNeutral(parsed)) {
           findings.push({
             ruleId: "HARDCODED_DARK_HEX",
             severity: "info",
@@ -41642,8 +42002,8 @@ function auditWorkspace(input2) {
             snippet: `<${el.tag} style="${prop}: ${val}">`,
             message: `Hardcoded dark color ${val} on <${el.tag}> instead of design token.`,
             messageZh: `<${el.tag}> \u5185\u8054\u786C\u7F16\u7801\u6DF1\u8272 ${val}\uFF0C\u672A\u4F7F\u7528\u8BBE\u8BA1 Token\u3002`,
-            fix: `Use var(--dc-surface) or var(--dc-bg).`,
-            fixZh: `\u66FF\u6362\u4E3A var(--dc-surface) \u6216 var(--dc-bg)\u3002`
+            fix: DARK_HEX_FIX(val.trim()),
+            fixZh: DARK_HEX_FIX_ZH(val.trim())
           });
         }
       }
@@ -41654,22 +42014,8 @@ function auditWorkspace(input2) {
       const bgRgb = bgRaw ? extractFirstColorFromBg(bgRaw, cssVars) ?? defaultBg : defaultBg;
       if (fgRgb && bgRgb) {
         const large = isLargeFontSize(el.inlineStyles["font-size"], el.inlineStyles["font-weight"]) || /^h[1-3]$/.test(tagLower);
-        const required2 = large ? 3 : 4.5;
-        const ratio = contrastRatio(fgRgb, bgRgb);
-        const passes = ratio >= required2;
-        const suggested = passes ? void 0 : suggestAccessibleForeground(fgRgb, bgRgb, required2);
-        const pair = {
-          foreground: rgbToHex(fgRgb),
-          background: rgbToHex(bgRgb),
-          ratio,
-          required: required2,
-          passes,
-          isLargeText: large,
-          file: el.file,
-          line: el.line,
-          selectorOrTag: `<${el.tag}>`,
-          ...suggested ? { suggestedForeground: suggested } : {}
-        };
+        const pair = contrastPair(fgRgb, bgRgb, large, el.file, el.line, `<${el.tag}>`);
+        const { ratio, required: required2, passes, suggestedForeground: suggested, suggestedBackground } = pair;
         contrastChecks.push(pair);
         if (!passes) {
           findings.push({
@@ -41682,8 +42028,8 @@ function auditWorkspace(input2) {
             snippet: `<${el.tag} style="color: ${el.inlineStyles.color}; ...">`,
             message: `Inline contrast ${ratio}:1 (${pair.foreground} on ${pair.background}) fails WCAG ${required2}:1.`,
             messageZh: `<${el.tag}> \u5185\u8054\u914D\u8272\u5BF9\u6BD4\u5EA6\u4EC5 ${ratio}:1\uFF0C\u672A\u8FBE WCAG ${required2}:1 \u6807\u51C6\u3002`,
-            fix: `Set color to ${suggested}.`,
-            fixZh: `\u5C06\u6587\u5B57\u989C\u8272\u4FEE\u6539\u4E3A ${suggested}\u3002`,
+            fix: `Set color to ${suggested}.${suggestedBackground ? ` Or keep the text color and use background ${suggestedBackground}.` : ""}`,
+            fixZh: `\u5C06\u6587\u5B57\u989C\u8272\u4FEE\u6539\u4E3A ${suggested}\u3002${suggestedBackground ? `\u6216\u4FDD\u6301\u5B57\u8272\uFF0C\u628A\u80CC\u666F\u8272\u6539\u4E3A ${suggestedBackground}\u3002` : ""}`,
             contrast: pair
           });
         }
@@ -41882,8 +42228,17 @@ function auditWorkspace(input2) {
   const totalPenalty = [...rulePenalty.values()].reduce((a, b) => a + b, 0);
   const craftScore = Math.max(0, Math.min(100, Math.round(100 - totalPenalty)));
   const passedRules = ALL_UNSLOP_RULES.filter((r) => ruleCounts[r] === 0);
-  const summary = deduped.length === 0 ? `UI Craft Score ${craftScore}/100 \u2014 all 12 anti-slop & WCAG rules passed.` : `UI Craft Score ${craftScore}/100 \u2014 ${deduped.length} findings across ${ALL_UNSLOP_RULES.length - passedRules.length} rules (${contrastChecks.filter((c) => !c.passes).length} WCAG contrast failures).`;
-  const summaryZh = deduped.length === 0 ? `UI \u5DE5\u827A\u8BC4\u5206 ${craftScore}/100 \u2014 \u5168\u90E8 12 \u6761\u53CD AI \u5473\u4E0E WCAG \u89C4\u8303\u5747\u5DF2\u901A\u8FC7\u3002` : `UI \u5DE5\u827A\u8BC4\u5206 ${craftScore}/100 \u2014 \u5728 ${ALL_UNSLOP_RULES.length - passedRules.length} \u6761\u89C4\u5219\u4E0A\u53D1\u73B0 ${deduped.length} \u9879\u95EE\u9898\uFF08\u542B ${contrastChecks.filter((c) => !c.passes).length} \u5904 WCAG \u5BF9\u6BD4\u5EA6\u4E0D\u8FBE\u6807\uFF09\u3002`;
+  const contrast = {
+    total: contrastChecks.length,
+    passAA: contrastChecks.filter((c) => c.passes).length,
+    passAAA: contrastChecks.filter((c) => c.passesAAA).length
+  };
+  const rate = (n) => `${n}/${contrast.total}`;
+  const percent = (n) => Math.round(n / contrast.total * 100);
+  const wcag = contrast.total ? ` WCAG contrast: AA ${rate(contrast.passAA)} (${percent(contrast.passAA)}%), AAA ${rate(contrast.passAAA)} (${percent(contrast.passAAA)}%).` : "";
+  const wcagZh = contrast.total ? `\u914D\u8272\u5BF9\u6BD4\u5EA6\uFF1AAA \u8FBE\u6807 ${rate(contrast.passAA)}\uFF08${percent(contrast.passAA)}%\uFF09\uFF0CAAA \u8FBE\u6807 ${rate(contrast.passAAA)}\uFF08${percent(contrast.passAAA)}%\uFF09\u3002` : "";
+  const summary = (deduped.length === 0 ? `UI Craft Score ${craftScore}/100 \u2014 all 12 anti-slop & WCAG rules passed.` : `UI Craft Score ${craftScore}/100 \u2014 ${deduped.length} findings across ${ALL_UNSLOP_RULES.length - passedRules.length} rules (${contrastChecks.filter((c) => !c.passes).length} WCAG contrast failures).`) + wcag;
+  const summaryZh = (deduped.length === 0 ? `UI \u5DE5\u827A\u8BC4\u5206 ${craftScore}/100 \u2014 \u5168\u90E8 12 \u6761\u53CD AI \u5473\u4E0E WCAG \u89C4\u8303\u5747\u5DF2\u901A\u8FC7\u3002` : `UI \u5DE5\u827A\u8BC4\u5206 ${craftScore}/100 \u2014 \u5728 ${ALL_UNSLOP_RULES.length - passedRules.length} \u6761\u89C4\u5219\u4E0A\u53D1\u73B0 ${deduped.length} \u9879\u95EE\u9898\uFF08\u542B ${contrastChecks.filter((c) => !c.passes).length} \u5904 WCAG \u5BF9\u6BD4\u5EA6\u4E0D\u8FBE\u6807\uFF09\u3002`) + wcagZh;
   return {
     craftScore,
     totalFiles: workspace.files.length,
@@ -41892,6 +42247,7 @@ function auditWorkspace(input2) {
     findings: deduped,
     ruleBreakdown: ruleCounts,
     contrastChecks,
+    contrast,
     passedRules,
     summary,
     summaryZh
@@ -42281,6 +42637,7 @@ function generateDesignMd(options) {
     ``,
     ...(options.attribution ?? true) && process.env.YUNFAN_NO_ATTRIBUTION !== "1" ? [
       `---`,
+      ``,
       `_Generated locally by [DomCraft](https://www.zhiyuanv.com/domcraft.html) \u2014 Deterministic UI craft linter & DESIGN.md studio._`,
       ``
     ] : []
@@ -42345,6 +42702,7 @@ function tryFix(finding, audit, lines, extra) {
   const workspace = parseWorkspace(joinFiles(lines, extra));
   const rule = workspace.cssRules.find((r) => r.file === finding.file && r.properties.some((p) => p.line === finding.line && p.col === finding.col));
   const decl = rule?.properties.find((p) => p.line === finding.line && p.col === finding.col);
+  if (!rule && finding.ruleId === "AI_PURPLE_GRADIENT") return tryFixInlineGradient(finding, audit, lines, extra, workspace);
   if (!rule || !decl || !finding.patchPreview) return { reason: finding.fix };
   const vars = {};
   for (const r of workspace.cssRules) Object.assign(vars, r.customVarsDeclared);
@@ -42370,8 +42728,12 @@ function tryFix(finding, audit, lines, extra) {
       if (!vars["--dc-accent"]) return { reason: "no --dc-accent token is defined; choose a preset or declare one" };
       if (decl.prop === "color" && !solidBackground) return { reason: "the background behind this text is unknown" };
       if (decl.prop === "background" || decl.prop === "background-color") {
-        if (!color) return { reason: `${rule.selector} sets no text color, so readability on a new background cannot be checked` };
         needsPassingText = true;
+        if (!color) {
+          if (!vars["--dc-accent-text"]) return { reason: `${rule.selector} sets no text color, so readability on a new background cannot be checked` };
+          changes[0] = [[decl, `${proposed}; color: var(--dc-accent-text)`]];
+          break;
+        }
         if (vars["--dc-accent-text"]) changes.push([[decl, proposed], [color, "var(--dc-accent-text)"]]);
       } else if (decl.prop !== "color" && decl.prop !== "border-color") {
         return { reason: finding.fix };
@@ -42403,6 +42765,27 @@ function tryFix(finding, audit, lines, extra) {
     reason = problem ?? "the text would still fail WCAG contrast on the new background";
   }
   return { reason };
+}
+function tryFixInlineGradient(finding, audit, lines, extra, workspace) {
+  const el = workspace.elements.find((e) => e.file === finding.file && e.line === finding.line && e.col === finding.col);
+  const entry2 = el && Object.entries(el.inlineStyles).find(([, v]) => finding.snippet.endsWith(`: ${v}">`));
+  if (!el || !entry2) return { reason: finding.fix };
+  const vars = {};
+  for (const r of workspace.cssRules) Object.assign(vars, r.customVarsDeclared);
+  if (!vars["--dc-accent"] || !vars["--dc-accent-text"]) return { reason: "no --dc-accent / --dc-accent-text tokens are defined; choose a preset or declare them" };
+  if (el.inlineStyles.color) return { reason: `<${el.tag}> sets its own inline text color; change the gradient by hand so the text stays readable` };
+  const [, value] = entry2;
+  const next = new Map([...lines].map(([file2, content]) => [file2, [...content]]));
+  const target = next.get(finding.file);
+  const line = target?.[finding.line - 1];
+  if (!target || line === void 0 || line.split(value).length !== 2) return { reason: `the inline style spans several lines. ${finding.fix}` };
+  const at = line.indexOf(value);
+  const quote = line[at - 1] === '"' || line[at - 1] === "'" || line[at - 1] === "`" ? line[at - 1] : "";
+  const jsx = quote !== "" && line[at + value.length] === quote && /style\s*=\s*\{\{/.test(line);
+  target[finding.line - 1] = jsx ? `${line.slice(0, at)}var(--dc-accent)${quote}, color: ${quote}var(--dc-accent-text)${line.slice(at + value.length)}` : `${line.slice(0, at)}var(--dc-accent); color: var(--dc-accent-text)${line.slice(at + value.length)}`;
+  const after = auditWorkspace(joinFiles(next, extra));
+  const problem = provenBetter(audit, after, finding);
+  return problem ? { reason: problem } : { lines: next };
 }
 function applyAutoFixes(lines, extra, allowed) {
   const rejected = /* @__PURE__ */ new Map();
@@ -42442,6 +42825,112 @@ function regressions(before, after) {
   }
   return out;
 }
+var TOKEN_ALIASES = [
+  ["bg", "bg background canvas page-bg body-bg"],
+  ["surface", "surface card card-bg panel panel-bg card-background"],
+  ["surfaceAlt", "surface-alt surface-2 surface-secondary bg-alt bg-secondary muted-bg"],
+  ["text", "text fg foreground ink text-primary body-text"],
+  ["textMuted", "text-muted muted-text muted-foreground text-secondary fg-muted text-subtle"],
+  ["border", "border line divider outline"],
+  ["accent", "accent primary brand link"],
+  ["accentText", "accent-text accent-foreground primary-foreground primary-text on-primary on-accent"],
+  ["fontSans", "font font-sans font-family font-body"],
+  ["fontMono", "font-mono font-code"],
+  ["fontDisplay", "font-display font-heading"],
+  ["radiusSm", "radius-sm"],
+  ["radiusMd", "radius radius-md border-radius"],
+  ["radiusLg", "radius-lg"],
+  ["spaceUnit", "space-unit"],
+  ["shadowCard", "shadow-card card-shadow"]
+];
+var TOKEN_BY_NAME = new Map(TOKEN_ALIASES.flatMap(([token, names]) => names.split(" ").map((name) => [name, token])));
+var COLOR_TOKENS = /* @__PURE__ */ new Set(["bg", "surface", "surfaceAlt", "text", "textMuted", "border", "accent", "accentText"]);
+function tokenFor(variable) {
+  const name = variable.slice(2).toLowerCase().replace(/^dc-/, "").replace(/^(?:color|colour|clr|c)-/, "").replace(/-colou?r$/, "");
+  return TOKEN_BY_NAME.get(name);
+}
+var isThemeRoot = (selector) => /^(?::root|html)(?:\s*,\s*(?::root|html|:host))*$/i.test(selector.trim());
+function readablePairs(files) {
+  const workspace = parseWorkspace(files);
+  const audit = auditWorkspace(files);
+  const vars = {};
+  for (const rule of workspace.cssRules) if (isThemeRoot(rule.selector)) Object.assign(vars, rule.customVarsDeclared);
+  const page = workspace.cssRules.filter((r) => /^(?:body|html|:root)$/i.test(r.selector));
+  const pageValue = (props) => page.flatMap((r) => r.properties).filter((p) => props.includes(p.prop)).at(-1)?.value;
+  const textValue = pageValue(["color"]) ?? "#000000";
+  const refsOf = (...values) => values.flatMap((v) => [...(v ?? "").matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]));
+  const pairs = audit.contrastChecks.map((p) => {
+    const rule = workspace.cssRules.find((r) => r.file === p.file && r.selector === p.selectorOrTag && r.properties.some((d) => d.line === p.line && d.prop === "color"));
+    const own2 = rule?.properties.filter((d) => ["color", "background", "background-color"].includes(d.prop)).map((d) => d.value) ?? [];
+    return { key: pairKey(p), where: p.selectorOrTag, ratio: p.ratio, passes: p.passes, refs: refsOf(...own2, pageValue(["background", "background-color"])) };
+  });
+  const text3 = parseColor(textValue, vars);
+  for (const rule of workspace.cssRules) {
+    if (page.includes(rule) || rule.properties.some((p) => p.prop === "color")) continue;
+    const background = rule.properties.find((p) => p.prop === "background-color") ?? rule.properties.find((p) => p.prop === "background");
+    const solid = background && parseColor(background.value.replace(/\s*!important/i, ""), vars);
+    if (!text3 || !solid || solid.a !== 1) continue;
+    const ratio = contrastRatio(text3, solid);
+    pairs.push({ key: `inherit|${rule.file}|${background.line}|${rule.selector}`, where: rule.selector, ratio, passes: ratio >= 4.5, refs: refsOf(background.value, textValue) });
+  }
+  return pairs;
+}
+function reskinVariables(lines, preset, only, note) {
+  const rules = parseWorkspace(joinFiles(lines)).cssRules;
+  const warnings = [];
+  const planned = [];
+  let recognized = 0;
+  const overrides = /* @__PURE__ */ new Set();
+  for (const rule of rules) {
+    for (const decl of rule.properties) {
+      const token = decl.prop.startsWith("--") ? tokenFor(decl.prop) : void 0;
+      if (!token || only && !only.has(token)) continue;
+      if (!isThemeRoot(rule.selector) || rule.mediaQuery) {
+        overrides.add(`${decl.prop} in ${rule.mediaQuery ?? rule.selector}`);
+        continue;
+      }
+      recognized++;
+      const current = decl.value.replace(/\s*!important/i, "").trim();
+      if (/^var\(/.test(current)) continue;
+      if (COLOR_TOKENS.has(token) && !parseColor(current)) {
+        warnings.push(`Kept ${decl.prop}: "${current}" is not a plain color value.`);
+        continue;
+      }
+      const value = preset.tokens[token];
+      if (current.toLowerCase() !== value.toLowerCase()) planned.push({ file: rule.file, decl, value, token });
+    }
+  }
+  if (!recognized) {
+    warnings.push("No recognized theme variable (such as --bg, --text, --primary, --accent, --radius) in :root, so the preset changed no existing value.");
+  }
+  if (overrides.size) warnings.push(`Not changed (theme overrides outside the main :root): ${[...overrides].slice(0, 6).join("; ")}.`);
+  const apply = (changes2) => {
+    const next = new Map([...lines].map(([file2, content]) => [file2, [...content]]));
+    const applied = [...changes2].sort((a, b) => b.decl.line - a.decl.line || b.decl.col - a.decl.col).filter((c) => {
+      const content = next.get(c.file);
+      const replaced = setDeclValue(content[c.decl.line - 1] ?? "", c.decl.col, c.decl.prop, c.decl.value, c.value);
+      if (replaced !== void 0) content[c.decl.line - 1] = replaced;
+      return replaced !== void 0;
+    });
+    return { lines: next, applied };
+  };
+  const before = new Map(readablePairs(joinFiles(lines)).map((p) => [p.key, p]));
+  let changes = planned;
+  for (; ; ) {
+    const result = apply(changes);
+    const broken = readablePairs(joinFiles(result.lines)).find((p) => !p.passes && before.get(p.key)?.passes && p.ratio < before.get(p.key).ratio);
+    if (!broken) {
+      for (const c of result.applied) note(c.file, c.decl.line, `Reskin ${c.decl.prop} to ${preset.name} ${c.token}`);
+      return { lines: result.lines, warnings };
+    }
+    const colors = changes.filter((c) => COLOR_TOKENS.has(c.token));
+    const involved = colors.filter((c) => broken.refs.includes(c.decl.prop));
+    const dropped = new Set(involved.length ? involved : colors);
+    if (!dropped.size) return { lines, warnings };
+    warnings.push(`Kept ${[...dropped].map((c) => c.decl.prop).join(", ")}: changing it would make text on ${broken.where} unreadable (${broken.ratio}:1).`);
+    changes = changes.filter((c) => !dropped.has(c));
+  }
+}
 function compilePatch(options) {
   const files = options.files;
   const original = new Map(files.map((f) => [f.path, f.content.split("\n")]));
@@ -42459,11 +42948,17 @@ function compilePatch(options) {
   };
   const warnings = [];
   let unfixed = [];
-  if (options.autoFixRules?.length || adjustments.length === 0) {
+  const only = options.reskin === false ? new Set(Object.keys(options.tokens ?? {})) : void 0;
+  if (preset && (!only || only.size > 0)) {
+    const skinned = reskinVariables(lines, preset, only, note);
+    lines = skinned.lines;
+    warnings.push(...skinned.warnings);
+  }
+  if (options.fix !== false && (options.autoFixRules?.length || adjustments.length === 0)) {
     const fixed = applyAutoFixes(lines, rootBlock, options.autoFixRules?.length ? new Set(options.autoFixRules) : null);
     lines = fixed.lines;
     unfixed = fixed.unfixed;
-    for (const [at, list2] of fixed.reasons) reasons.set(at, list2);
+    for (const [at, list2] of fixed.reasons) reasons.set(at, [...reasons.get(at) ?? [], ...list2]);
   }
   const beforeAdjust = auditWorkspace(joinFiles(lines, rootBlock));
   for (const adj of adjustments) {
@@ -42561,6 +43056,7 @@ ${content[0] ?? ""}`;
     unifiedDiff,
     edits,
     ...preset ? { appliedPreset: preset.id } : {},
+    files: joinFiles(lines),
     unfixed,
     warnings,
     summary
@@ -42574,7 +43070,7 @@ var UI_EXTENSIONS = /* @__PURE__ */ new Set([".html", ".htm", ".jsx", ".tsx", ".
 var IGNORED_DIRS = /* @__PURE__ */ new Set(["node_modules", ".git", "dist", "build", ".next", ".nuxt", ".output", "coverage", ".turbo"]);
 var MAX_WORKSPACE_FILES = 120;
 var MAX_FILE_BYTES = 512 * 1024;
-function collectWorkspaceFiles(repoPath, limit = MAX_WORKSPACE_FILES) {
+function collectWorkspaceFiles(repoPath, limit = MAX_WORKSPACE_FILES, skipped = []) {
   if (!repoPath || !(0, import_node_fs13.existsSync)(repoPath)) return [];
   const results = [];
   function walk(dir) {
@@ -42599,7 +43095,10 @@ function collectWorkspaceFiles(repoPath, limit = MAX_WORKSPACE_FILES) {
       const full = (0, import_node_path16.join)(dir, entry2.name);
       try {
         const st = (0, import_node_fs13.statSync)(full);
-        if (st.size > MAX_FILE_BYTES) continue;
+        if (st.size > MAX_FILE_BYTES) {
+          skipped.push({ path: (0, import_node_path16.relative)(repoPath, full).replaceAll("\\", "/") || entry2.name, bytes: st.size });
+          continue;
+        }
         results.push({
           path: (0, import_node_path16.relative)(repoPath, full).replaceAll("\\", "/") || entry2.name,
           content: (0, import_node_fs13.readFileSync)(full, "utf8")
@@ -42611,6 +43110,10 @@ function collectWorkspaceFiles(repoPath, limit = MAX_WORKSPACE_FILES) {
   try {
     const st = (0, import_node_fs13.statSync)(repoPath);
     if (st.isFile()) {
+      if (st.size > MAX_FILE_BYTES) {
+        skipped.push({ path: repoPath, bytes: st.size });
+        return [];
+      }
       return [{ path: repoPath, content: (0, import_node_fs13.readFileSync)(repoPath, "utf8") }];
     }
     walk(repoPath);
@@ -42629,23 +43132,47 @@ var TrialExpired = class extends Error {
 };
 var TRIAL_ENDED_MCP = "The DomCraft trial has ended. Tell the user that, and stop. Do not work around it.";
 var NoSource = class extends Error {
-  constructor(message) {
+  /** 页面按它挑中英文说明。 */
+  code;
+  detail;
+  constructor(message, code = "noSource", detail = "") {
     super(message);
     this.name = "NoSource";
+    this.code = code;
+    this.detail = detail;
   }
 };
-function repoFiles(repoPath) {
-  if (!(0, import_node_fs14.existsSync)(repoPath)) throw new NoSource(`Path does not exist: ${repoPath}`);
-  return collectWorkspaceFiles(repoPath);
+function repoFiles(repoPath, skipped = []) {
+  if (!(0, import_node_fs14.existsSync)(repoPath)) throw new NoSource(`Path does not exist: ${repoPath}`, "pathMissing", repoPath);
+  return collectWorkspaceFiles(repoPath, void 0, skipped);
 }
-function resolveFiles(input2) {
+var LIMIT_KB = Math.round(MAX_FILE_BYTES / 1024);
+var listSkipped = (skipped) => skipped.slice(0, 5).map((f) => `${f.path} (${Math.round(f.bytes / 1024)} KB)`).join(", ") + (skipped.length > 5 ? ", \u2026" : "");
+function skippedNote(skipped) {
+  if (!skipped.length) return void 0;
+  return {
+    en: ` Not audited: ${skipped.length} file(s) over the ${LIMIT_KB} KB per-file limit: ${listSkipped(skipped)}.`,
+    zh: ` \u672A\u5BA1\u8BA1\uFF1A${skipped.length} \u4E2A\u6587\u4EF6\u8D85\u8FC7\u5355\u6587\u4EF6 ${LIMIT_KB} KB \u4E0A\u9650\uFF1A${listSkipped(skipped)}\u3002`
+  };
+}
+function resolveFiles(input2, skipped = []) {
   const files = input2.files?.filter((f) => f.content.trim()) ?? [];
   if (files.length > 0) return files;
   const repoPath = input2.repoPath?.trim();
   if (!repoPath) throw new NoSource("No source to inspect. Pass files with content, or repoPath.");
-  const collected = repoFiles(repoPath);
-  if (collected.length === 0) throw new NoSource(`No UI source files (HTML, JSX/TSX, Vue, Svelte, CSS/SCSS) found in ${repoPath}. Pass files or another repoPath.`);
+  const collected = repoFiles(repoPath, skipped);
+  if (collected.length === 0 && skipped.length > 0) {
+    throw new NoSource(
+      `Every UI source file in ${repoPath} is over the ${LIMIT_KB} KB per-file limit, so nothing was audited: ${listSkipped(skipped)}. Pass a smaller file or split it.`,
+      "tooLarge",
+      repoPath
+    );
+  }
+  if (collected.length === 0) throw new NoSource(`No UI source files (HTML, JSX/TSX, Vue, Svelte, CSS/SCSS) found in ${repoPath}. Pass files or another repoPath.`, "noUiFiles", repoPath);
   return collected;
+}
+function trialStarted(product = PRODUCT) {
+  return (0, import_node_fs14.existsSync)((0, import_node_path17.join)(productHome(product), "trial-start"));
 }
 function createDomCraft(account, host) {
   const ensure = async () => {
@@ -42663,15 +43190,22 @@ function createDomCraft(account, host) {
     ensure,
     async audit(input2 = {}) {
       await ensure();
-      const files = resolveFiles(input2);
+      const skipped = [];
+      const files = resolveFiles(input2, skipped);
       const result = auditWorkspace(files);
+      const note = skippedNote(skipped);
+      if (note) {
+        result.skippedFiles = skipped;
+        result.summary += note.en;
+        result.summaryZh += note.zh;
+      }
       track2("audit_run", 1);
       return result;
     },
     async locate(input2) {
       await ensure();
       const files = resolveFiles(input2);
-      const result = locateElements(files, input2.query);
+      const result = input2.at ? locateAt(files, input2.at) : locateElements(files, input2.query);
       track2("element_locate", 1);
       return result;
     },
@@ -42695,7 +43229,9 @@ function createDomCraft(account, host) {
         presetId: input2.presetId,
         autoFixRules: input2.autoFixRules,
         tokens: input2.tokens,
-        onlyUsedTokens: input2.onlyUsedTokens
+        onlyUsedTokens: input2.onlyUsedTokens,
+        reskin: input2.reskin,
+        fix: input2.fix
       });
       track2("ui_patch_compiled", 1);
       return result;
@@ -42734,7 +43270,7 @@ function createMcpServer(options = {}) {
     "domcraft_audit",
     {
       title: "Audit UI Craft Score & Anti-AI-Slop Rules",
-      description: "Run DomCraft's 12 deterministic anti-AI-slop & WCAG AA sRGB contrast rules across HTML, JSX/TSX, Vue, and CSS files. Returns a 0-100 UI Craft Score, findings with file:line:col, and suggested fixes.",
+      description: "Run DomCraft's 12 deterministic anti-AI-slop & WCAG sRGB contrast rules (AA and AAA reported) across HTML, JSX/TSX, Vue, and CSS files. Returns a 0-100 UI Craft Score, findings with file:line:col, and suggested fixes.",
       inputSchema: {
         repoPath: external_exports.string().optional().describe("Absolute path to the workspace/repository to scan"),
         files: external_exports.array(SourceFileSchema).optional().describe("Optional inline source files to audit directly")
@@ -42814,7 +43350,7 @@ function createMcpServer(options = {}) {
     "domcraft_compile_patch",
     {
       title: "Compile Visual Edits into <domcraft_patch>",
-      description: "Compile visual style, contrast, spacing, or design-system preset adjustments into an exact <domcraft_patch> diff mapped to file:line coordinates.",
+      description: "Compile visual style, contrast, spacing, or design-system preset adjustments into an exact <domcraft_patch> diff mapped to file:line coordinates. With presetId, existing :root theme variables (--bg, --text, --primary, --radius ...) are rewritten to the preset unless that would make text unreadable.",
       inputSchema: {
         repoPath: external_exports.string().optional().describe("Absolute path to the workspace/repository"),
         files: external_exports.array(SourceFileSchema).optional().describe("Optional inline source files"),
@@ -42968,7 +43504,9 @@ async function startServer(options) {
             }
             if (path === "/api/locate") {
               if (typeof body.query !== "string") return sendJson(res, 400, { error: "query is required" });
-              const result = await domcraft.locate({ query: body.query, files, repoPath });
+              const raw = body.at;
+              const at = raw && typeof raw.file === "string" && typeof raw.line === "number" && typeof raw.col === "number" ? { file: raw.file, line: raw.line, col: raw.col } : void 0;
+              const result = await domcraft.locate({ query: body.query, files, repoPath, ...at && { at } });
               return sendJson(res, 200, result);
             }
             if (path === "/api/design-system") {
@@ -42983,15 +43521,17 @@ async function startServer(options) {
               const autoFixRules = Array.isArray(body.autoFixRules) ? body.autoFixRules : void 0;
               const tokens = body.tokens && typeof body.tokens === "object" ? body.tokens : void 0;
               const onlyUsedTokens = body.onlyUsedTokens === true;
-              const result = await domcraft.compilePatch({ files, repoPath, adjustments, presetId, autoFixRules, tokens, onlyUsedTokens });
-              if (account) completed.add();
+              const reskin = typeof body.reskin === "boolean" ? body.reskin : void 0;
+              const preview = body.preview === true;
+              const result = await domcraft.compilePatch({ files, repoPath, adjustments, presetId, autoFixRules, tokens, onlyUsedTokens, reskin, ...preview && { fix: false } });
+              if (account && !preview) completed.add();
               return sendJson(res, 200, result);
             }
           } catch (error62) {
             if (error62 instanceof TrialExpired) {
               return sendJson(res, 402, { error: "trialExpired" });
             }
-            if (error62 instanceof NoSource) return sendJson(res, 400, { error: error62.message });
+            if (error62 instanceof NoSource) return sendJson(res, 400, { error: error62.message, code: error62.code, detail: error62.detail });
             throw error62;
           }
         }
@@ -43108,6 +43648,14 @@ async function runCli(argv = process.argv.slice(2), machine = thisMachine()) {
   }
   const account = createAccount(PRODUCT);
   const service = createDomCraft(account, command === "mcp" ? "mcp" : "cli");
+  const trialWasStarted = !account || trialStarted();
+  const noteTrialStart = () => {
+    if (trialWasStarted || !trialStarted()) return;
+    process.stderr.write(
+      `${PRODUCT.name}: ${PRODUCT.sold?.config.trialDays ?? 7}-day free trial started. Its start time is kept in ${(0, import_node_path19.join)(productHome(PRODUCT), "trial-start")} (set ${PRODUCT.envPrefix}_HOME to use another folder).
+`
+    );
+  };
   try {
     if (command === "mcp") {
       let panel;
@@ -43144,6 +43692,7 @@ async function runCli(argv = process.argv.slice(2), machine = thisMachine()) {
       if (values.json) process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       else process.stdout.write(`${result.summary}
 `);
+      noteTrialStart();
       return 0;
     }
     if (command === "locate") {
@@ -43157,6 +43706,7 @@ async function runCli(argv = process.argv.slice(2), machine = thisMachine()) {
 `);
         }
       }
+      noteTrialStart();
       return 0;
     }
     if (command === "design-md") {
@@ -43166,6 +43716,7 @@ async function runCli(argv = process.argv.slice(2), machine = thisMachine()) {
       if (values.json) process.stdout.write(JSON.stringify(result, null, 2) + "\n");
       else process.stdout.write(`${result.markdown}
 `);
+      noteTrialStart();
       return 0;
     }
     process.stderr.write(`Unknown command: ${command}
